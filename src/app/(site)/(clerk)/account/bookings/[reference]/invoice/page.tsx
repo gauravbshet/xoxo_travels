@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getBookingById } from "@/lib/data/bookings";
 import { ensureInvoiceNumber, rupeesInWords } from "@/lib/invoice";
+import { splitPayments } from "@/lib/payments/ledger";
 import { invoice as cfg } from "@/config/invoice";
 import { booking as rules } from "@/config/booking";
 import { formatDate, formatDateRange } from "@/lib/format";
@@ -30,8 +31,8 @@ async function Invoice({ params }: { params: PageProps<"/account/bookings/[refer
 
   const row = await db.booking.findUnique({
     where: { reference },
-    select: { id: true, userId: true, subtotal: true, discount: true, tax: true, total: true, status: true, travelers: true,
-      payments: { where: { status: { in: ["captured", "refunded"] } }, orderBy: { updatedAt: "desc" }, take: 1, select: { razorpayPaymentId: true, method: true, updatedAt: true } } },
+    select: { id: true, userId: true, subtotal: true, discount: true, tax: true, total: true, status: true, travelers: true, notes: true,
+      payments: { where: { status: { in: ["captured", "refunded"] } }, orderBy: { createdAt: "asc" }, select: { id: true, status: true, amount: true, createdAt: true, razorpayPaymentId: true, method: true, updatedAt: true } } },
   });
   // Owners and admins only; a 404-style message otherwise (don't reveal the booking exists).
   if (!row || (row.userId !== user.id && user.role !== "admin")) {
@@ -45,7 +46,9 @@ async function Invoice({ params }: { params: PageProps<"/account/bookings/[refer
   const taxable = row.subtotal - row.discount;
   const half = Math.floor(row.tax / 2);
   const ratePct = Math.round(rules.gstRate * 100 * 100) / 100;
-  const pay = row.payments[0];
+  // The payment that paid for the booking, not a duplicate we refunded. A booking refunded
+  // after confirming has no kept payment: its own (refunded) one paid the full total.
+  const pay = splitPayments(row).kept ?? row.payments.find((p) => p.status === "refunded" && p.amount === row.total) ?? row.payments[0];
   const dates = b.startDate && b.endDate ? formatDateRange(b.startDate, b.endDate) : b.startDate ? formatDate(b.startDate) : "";
 
   return (

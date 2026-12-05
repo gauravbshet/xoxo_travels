@@ -1,8 +1,11 @@
 import { Webhook } from "svix";
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { normalizeEmail, upsertClerkUser } from "@/lib/auth/user-sync";
+import { deleteAccount } from "@/lib/auth/delete-user";
+import { TAGS } from "@/lib/cache-tags";
 
 /**
  * Clerk → DB sync. Configure in Clerk dashboard: Webhooks → endpoint
@@ -55,7 +58,11 @@ export async function POST(req: Request) {
   if (envelope.data.type === "user.deleted") {
     const deletedUser = deletedUserSchema.safeParse(envelope.data.data);
     if (!deletedUser.success) return NextResponse.json({ error: "Malformed deleted-user event" }, { status: 400 });
-    await db.user.deleteMany({ where: { clerkId: deletedUser.data.id } });
+    const result = await deleteAccount(deletedUser.data.id);
+    if (result !== "missing") {
+      revalidateTag(TAGS.reviews, "max");
+      revalidateTag(TAGS.packages, "max");
+    }
     return NextResponse.json({ ok: true });
   }
 

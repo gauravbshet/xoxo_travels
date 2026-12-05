@@ -60,6 +60,7 @@ const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I
 const makeReference = () => `XO-${Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("")}`;
 
 class SeatsGone extends Error {}
+class AlreadySettled extends Error {}
 
 /** Creates (or refreshes) a pending booking. Payment is attached in the next step. */
 export async function createBooking(input: unknown): Promise<BookingState> {
@@ -130,7 +131,10 @@ export async function createBooking(input: unknown): Promise<BookingState> {
         offerId, travelerDetails,
       };
       if (existing) {
-        return tx.booking.update({ where: { id: existing.id }, data: { ...fields, createdAt: now }, select: { reference: true } });
+        // Re-price only if it is still unpaid: a payment may have confirmed it since we read it.
+        const refreshed = await tx.booking.updateMany({ where: { id: existing.id, status: "pending" }, data: { ...fields, createdAt: now } });
+        if (!refreshed.count) throw new AlreadySettled();
+        return { reference: existing.reference };
       }
       let reference = makeReference();
       for (let i = 0; i < 5 && (await tx.booking.findUnique({ where: { reference }, select: { id: true } })); i++) reference = makeReference();
@@ -141,6 +145,7 @@ export async function createBooking(input: unknown): Promise<BookingState> {
     });
     return { ok: true, reference: saved.reference, total: price.total };
   } catch (e) {
+    if (e instanceof AlreadySettled) return { ok: false, message: "This booking was just paid or closed. Check My bookings before trying again." };
     if (e instanceof SeatsGone) return { ok: false, message: "Those seats were just taken. Lower the number of travelers or pick another trip." };
     throw e;
   }

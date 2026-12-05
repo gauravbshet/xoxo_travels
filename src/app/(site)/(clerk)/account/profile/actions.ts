@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { ageOn } from "@/lib/profile";
-import { createUpload, extFor, publicUrl, removeObject, type UploadTicket } from "@/lib/storage";
+import { createUpload, extFor, ownsKey, publicUrl, removeObject, type UploadTicket } from "@/lib/storage";
 import { verifyUpload } from "@/lib/uploads";
 import { idDocumentTypes, profile as rules, uploads } from "@/config/profile";
 import { limit } from "@/lib/rate-limit";
@@ -118,7 +118,14 @@ export async function submitVerification(input: unknown): Promise<Result> {
   const parsed = z.object({ key: z.string(), documentType: z.enum(docTypes, { error: "Choose the ID type." }) }).safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid submission." };
   const blocked = await idBlocked(user.id);
-  if (blocked) { await removeObject("private", parsed.data.key).catch(() => {}); return { ok: false, message: blocked }; }
+  if (blocked) {
+    // Tidy up the unused upload, but only the caller's own, and never a file already under review.
+    const { key } = parsed.data;
+    if (ownsKey(key, `ids/${user.id.toLowerCase()}/`) && !(await db!.verification.findFirst({ where: { documentKey: key }, select: { id: true } }))) {
+      await removeObject("private", key).catch(() => {});
+    }
+    return { ok: false, message: blocked };
+  }
   const problem = await checkUpload("id", user.id, parsed.data.key);
   if (problem) return { ok: false, message: problem };
   await db!.verification.create({ data: { userId: user.id, documentKey: parsed.data.key, documentType: parsed.data.documentType } });

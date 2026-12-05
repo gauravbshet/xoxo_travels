@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui";
 import { getBookingById } from "@/lib/data/bookings";
 import { booking as rules, extraServices, refundShare } from "@/config/booking";
 import { CancelPanel } from "@/components/admin/cancel-panel";
+import { OwedRefunds } from "@/components/admin/owed-refunds";
+import { splitPayments } from "@/lib/payments/ledger";
 import { formatDate, formatDateRange, formatINR } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Booking" };
@@ -18,12 +20,12 @@ export default async function AdminBooking({ params }: PageProps<"/admin/booking
   const { reference } = await params;
   const row = await db!.booking.findUnique({
     where: { reference },
-    select: { id: true, status: true, travelDate: true, notes: true, confirmationEmailAt: true, visaAssistance: true, esimRequired: true, flightAssistance: true, user: { select: { email: true, phone: true, profile: { select: { displayName: true } } } },
+    select: { id: true, status: true, total: true, travelDate: true, notes: true, confirmationEmailAt: true, visaAssistance: true, esimRequired: true, flightAssistance: true, user: { select: { email: true, phone: true, profile: { select: { displayName: true } } } },
       payments: { orderBy: { createdAt: "desc" }, select: { id: true, razorpayOrderId: true, razorpayPaymentId: true, amount: true, status: true, method: true, createdAt: true } } },
   });
   if (!row) notFound();
   const b = (await getBookingById(row.id))!;
-  const captured = row.payments.find((p) => p.status === "captured") ?? null;
+  const { kept, owed } = splitPayments(row);
   const today = new Date().toISOString().slice(0, 10);
   const policy = refundShare(row.travelDate ? Math.floor((row.travelDate.getTime() - new Date(today).getTime()) / 86_400_000) : 0);
   const dates = b.startDate && b.endDate ? formatDateRange(b.startDate, b.endDate) : b.startDate ? formatDate(b.startDate) : "—";
@@ -35,10 +37,17 @@ export default async function AdminBooking({ params }: PageProps<"/admin/booking
 
       {row.notes && <Panel className="mb-6 whitespace-pre-line bg-cream-deep p-4 text-sm text-ink">{row.notes}</Panel>}
 
-      {(captured || row.status === "pending") && (row.status === "confirmed" || row.status === "pending" || (row.status === "cancelled" && captured)) && (
+      {owed.length > 0 && (
         <Panel className="mb-6 p-5">
-          <h2 className="mb-3 text-lg">{row.status === "cancelled" ? "Refund owed" : "Cancel booking"}</h2>
-          <CancelPanel reference={b.reference} paid={captured ? captured.amount / 100 : null} policyShare={policy.share} policyLabel={policy.label} owed={row.status === "cancelled"} />
+          <h2 className="mb-3 text-lg">Refund owed</h2>
+          <OwedRefunds reference={b.reference} payments={owed.map((p) => ({ id: p.id, order: p.razorpayOrderId, amount: p.amount / 100 }))} />
+        </Panel>
+      )}
+
+      {(row.status === "pending" || (row.status === "confirmed" && kept)) && (
+        <Panel className="mb-6 p-5">
+          <h2 className="mb-3 text-lg">Cancel booking</h2>
+          <CancelPanel reference={b.reference} paid={row.status === "confirmed" && kept ? kept.amount / 100 : null} policyShare={policy.share} policyLabel={policy.label} />
         </Panel>
       )}
 

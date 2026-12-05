@@ -1,18 +1,17 @@
-import { Hero } from "@/components/home/hero";
 import { pageMeta } from "@/lib/metadata";
 import { siteUrl } from "@/lib/site-url";
 import { site } from "@/config/site";
-import { CategoryRow } from "@/components/home/category-row";
-import { PromoBanner } from "@/components/home/promo-banner";
-import { PopularDestinations } from "@/components/home/popular-destinations";
-import { FeaturedPackages } from "@/components/home/featured-packages";
-import { UpcomingGroupTrips } from "@/components/home/upcoming-group-trips";
-import { Offers } from "@/components/home/offers";
-import { TrustStats } from "@/components/home/trust-stats";
-import { Testimonials } from "@/components/home/testimonials";
-import { FindPartnerPromo } from "@/components/home/find-partner-promo";
-import { CommunityGrid } from "@/components/home/community-grid";
-import { VisaAndSupport } from "@/components/home/visa-support";
+import { DesktopHero } from "@/components/home/desktop-hero";
+import { MobileHero } from "@/components/home/mobile-hero";
+import { ServiceHighlights } from "@/components/home/service-highlights";
+import { OffersSection } from "@/components/home/offers-section";
+import { DestinationGrid } from "@/components/home/destination-grid";
+import { TravelPartnerBanner } from "@/components/home/travel-partner-banner";
+import { GroupTrips } from "@/components/home/group-trips";
+import { HolidayPackages } from "@/components/home/holiday-packages";
+import { SeasonalOffers } from "@/components/home/seasonal-offers";
+import { TravelStories } from "@/components/home/travel-stories";
+import { CustomerReviews } from "@/components/home/customer-reviews";
 
 export const metadata = pageMeta({
   title: "XOXO Travels — Holiday packages, group trips & travel partners",
@@ -36,22 +35,23 @@ const jsonLd = {
   sameAs: [site.social.instagram, site.social.facebook, site.social.youtube],
 };
 
+/* Desktop (≥1024px) and mobile get separate hero compositions; the sections
+   below adapt their own layout (grid on desktop, swipe rows on mobile). */
 export default function HomePage() {
   return (
-    <>
+    <div className="overflow-x-clip bg-xo-bg">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <Hero />
-      <Offers />
-      <PromoBanner />
-      <CategoryRow />
-      <FeaturedPackages />
-      <PopularDestinations />
-      <UpcomingGroupTrips />
-      <TrustStats />
-      <FindPartnerPromo />
-      <Testimonials />
-      <CommunityGrid />
-      <VisaAndSupport />
-    </>
+      <DesktopHero />
+      <MobileHero />
+      <ServiceHighlights />
+      <OffersSection />
+      <DestinationGrid />
+      <TravelPartnerBanner />
+      <GroupTrips />
+      <HolidayPackages />
+      <SeasonalOffers />
+      <TravelStories />
+      <CustomerReviews />
+    </div>
   );
 }

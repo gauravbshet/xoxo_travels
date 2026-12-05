@@ -15,6 +15,7 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/lib/payments/ledger.test.ts",
     "check:env": "tsx scripts/check-env.ts",
     "vercel-build": "node scripts/vercel-build.mjs"
   },
@@ -25,6 +26,8 @@
     "aws4fetch": "1.0.20",
     "clsx": "^2.1.1",
     "dotenv": "^17.4.2",
+    "lucide-react": "^1.87.0",
+    "motion": "^15.0.1",
     "next": "16.4.6",
     "pg": "^8.23.1",
     "react": "19.3.0",

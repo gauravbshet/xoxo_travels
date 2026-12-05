@@ -53,8 +53,9 @@ export async function startPayment(reference: unknown): Promise<StartPaymentResu
         const taken = await takenSeats(tx, b.groupTripId, b.id, now);
         if (taken + b.travelers > b.groupTrip.seatsTotal) throw new PaymentStop("Those seats were just taken. Start a new booking with fewer travelers.");
       }
-      // Restart the seat hold so it covers the payment window.
-      await tx.booking.update({ where: { id: b.id }, data: { createdAt: now } });
+      // Restart the seat hold so it covers the payment window. Only while still unpaid.
+      const held = await tx.booking.updateMany({ where: { id: b.id, status: "pending" }, data: { createdAt: now } });
+      if (held.count === 0) throw new PaymentStop("This booking can no longer be paid.");
       const existing = await tx.payment.findFirst({ where: { bookingId: b.id, status: "created", amount: b.total }, orderBy: { createdAt: "desc" }, select: { razorpayOrderId: true } });
       return { id: b.id, reference: b.reference, total: b.total, title: b.package?.title ?? b.groupTrip?.title ?? "Trip", contact: b.travelerDetails as { contact?: { name?: string; phone?: string } } | null, existingOrder: existing?.razorpayOrderId ?? null };
     });
@@ -94,6 +95,9 @@ function outcome(r: ConfirmResult): PaymentOutcome {
     case "already-confirmed": return { ok: true, reference: r.reference };
     case "seats-gone": return { ok: false, message: `Payment received, but the seats were taken while you paid. Booking ${r.reference} is cancelled and your full refund is on its way.` };
     case "needs-refund": return { ok: false, message: `Payment received for ${r.reference}, which was already cancelled. Your full refund is on its way.` };
+    case "duplicate-payment": return { ok: false, message: `Booking ${r.reference} was already paid, so this second payment will be refunded in full.` };
+    case "price-changed": return { ok: false, message: `Booking ${r.reference} changed after this payment was opened, so this payment will be refunded in full. Pay the updated total to confirm it.` };
+    case "already-refunded": return { ok: false, message: "This payment has already been refunded. Check My bookings for the current status." };
     default: return { ok: false, message: "We couldn't match this payment. If money left your account, contact support with your booking reference." };
   }
 }

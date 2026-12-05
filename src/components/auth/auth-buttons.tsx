@@ -18,8 +18,13 @@ const subscribe = (cb: () => void) => {
   return () => window.removeEventListener("focus", cb);
 };
 
+/** Best-effort "is someone signed in" for choosing labels. Never use it to gate data. */
+export function useSignedIn() {
+  return React.useSyncExternalStore(subscribe, () => clerkEnabled && readSignedIn(), () => false);
+}
+
 export function AuthButtons({ compact }: { compact?: boolean }) {
-  const signedIn = React.useSyncExternalStore(subscribe, () => clerkEnabled && readSignedIn(), () => false);
+  const signedIn = useSignedIn();
   const size = compact ? "md" : "sm";
   const w = compact ? "w-full" : "";
   return signedIn

@@ -10,7 +10,8 @@ export async function toMessageView(m: { id: string; senderId: string; kind: "te
   return {
     id: m.id, senderId: m.senderId, kind: m.kind, body: m.body,
     // Chat photos live in the private bucket; each view gets a short-lived link.
-    imageUrl: m.imageKey ? await privateViewUrl(m.imageKey, rules.imageUrlTtl) : null,
+    // A stored key that fails the storage check shows no photo instead of breaking the chat.
+    imageUrl: m.imageKey ? await privateViewUrl(m.imageKey, rules.imageUrlTtl).catch(() => null) : null,
     createdAt: m.createdAt.toISOString(),
   };
 }

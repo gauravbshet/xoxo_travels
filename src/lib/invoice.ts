@@ -1,20 +1,26 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { financialYear, invoice as cfg } from "@/config/invoice";
+import { lockBooking } from "@/lib/payments/locks";
 
 /**
  * Gives a paid booking its GST invoice number, once. Numbers are consecutive
  * within a financial year: the counter row is incremented inside the same
  * transaction that stores the number, so two payments can't get the same one.
+ * The booking row is locked first, so two calls for one booking can't each
+ * take a number and leave a gap.
  * Safe to call repeatedly; returns the existing number if there is one.
  */
 export async function ensureInvoiceNumber(bookingId: string): Promise<string | null> {
   if (!db) return null;
   return db.$transaction(async (tx) => {
+    await lockBooking(tx, bookingId);
     const b = await tx.booking.findUnique({ where: { id: bookingId }, select: { invoiceNumber: true, status: true, payments: { where: { status: { in: ["captured", "refunded"] } }, select: { id: true }, take: 1 } } });
     if (!b) return null;
     if (b.invoiceNumber) return b.invoiceNumber;
-    if (b.payments.length === 0) return null; // never paid: no tax invoice
+    // Only a booking a payment confirmed gets a tax invoice. Ones cancelled or refunded
+    // after confirming already got their number in markPaid; money owed back gets none.
+    if (b.payments.length === 0 || (b.status !== "confirmed" && b.status !== "completed")) return null;
     const now = new Date();
     const fy = financialYear(now);
     const counter = await tx.invoiceCounter.upsert({ where: { fy }, create: { fy, last: 1 }, update: { last: { increment: 1 } } });

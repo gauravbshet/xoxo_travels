@@ -67,6 +67,39 @@
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-fast: 160ms;
   --duration-base: 280ms;
+
+  /* ── XOXO brand system (homepage + site chrome) ──
+     Coral for primary actions, navy for text and dark surfaces, teal for the
+     travel-partner story, yellow for promo stickers. */
+  --color-xo-coral: #e34b43;
+  --color-xo-coral-600: #cc3c34;   /* hover/pressed */
+  --color-xo-coral-50: #fdeeed;
+  --color-xo-navy: #263746;
+  --color-xo-navy-soft: #556472;   /* secondary text on white: 6.1:1 */
+  --color-xo-bg: #f5f6f7;
+  --color-xo-line: #e3e6e9;
+  --color-xo-yellow: #ffca67;
+  --color-xo-teal: #38aaa0;
+  --color-xo-teal-700: #217a72;
+
+  --shadow-panel: 0 2px 6px rgb(38 55 70 / 0.06), 0 24px 48px -20px rgb(38 55 70 / 0.28);
+  --shadow-tile: 0 1px 2px rgb(38 55 70 / 0.05), 0 10px 24px -14px rgb(38 55 70 / 0.22);
+}
+
+/* Room for the fixed mobile bottom bar (and the phone's home indicator). */
+@utility pb-safe-nav {
+  padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+}
+
+/* Floating trays (compare) sit above the mobile tab bar while it is shown. */
+@media (max-width: 1023.98px) {
+  html:has([data-bottom-nav]) { --bottom-bar: calc(4rem + env(safe-area-inset-bottom)); }
+}
+
+/* Horizontal swipe rows without a visible scrollbar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
 }
 
 @layer base {

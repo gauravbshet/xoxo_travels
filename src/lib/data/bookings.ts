@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { splitPayments } from "@/lib/payments/ledger";
 import type { Prisma } from "@/generated/prisma/client";
 
 /* A user's bookings. Never cached: status changes the moment a payment lands. */
@@ -8,7 +9,7 @@ const include = {
   package: { select: { slug: true, title: true, imageSrc: true, imageAlt: true, nights: true, destination: { select: { name: true } } } },
   groupTrip: { select: { slug: true, title: true, imageSrc: true, imageAlt: true, startDate: true, endDate: true, leader: true, destination: { select: { name: true } } } },
   offer: { select: { code: true } },
-  payments: { where: { status: "captured" }, orderBy: { updatedAt: "desc" }, take: 1, select: { updatedAt: true, method: true } },
+  payments: { where: { status: "captured" }, orderBy: { updatedAt: "desc" }, select: { id: true, status: true, amount: true, createdAt: true, updatedAt: true, method: true } },
   review: { select: { id: true, approved: true } },
 } satisfies Prisma.BookingInclude;
 
@@ -53,6 +54,7 @@ function toView(b: Row, today: string): BookingView {
   const end = isTrip ? iso(b.groupTrip!.endDate) : start && b.package ? addDays(start, b.package.nights) : null;
   const status: BookingStatusView = b.status === "pending" && start && start < today ? "expired" : b.status;
   const item = b.groupTrip ?? b.package;
+  const pay = splitPayments(b).kept ?? b.payments[0]; // not a duplicate payment waiting for its refund
   return {
     id: b.id, reference: b.reference, status, kind: isTrip ? "trip" : "package",
     title: item?.title ?? "Trip",
@@ -64,8 +66,8 @@ function toView(b: Row, today: string): BookingView {
     subtotal: b.subtotal / 100, discount: b.discount / 100, tax: b.tax / 100, total: b.total / 100,
     couponCode: b.offer?.code ?? null,
     createdAt: b.createdAt.toISOString(),
-    paidAt: b.payments[0]?.updatedAt.toISOString() ?? null,
-    paymentMethod: b.payments[0]?.method ?? null,
+    paidAt: pay?.updatedAt.toISOString() ?? null,
+    paymentMethod: pay?.method ?? null,
     contact: { name: details.contact?.name ?? "", email: details.contact?.email ?? "", phone: details.contact?.phone ?? "" },
     people: details.travelers ?? [],
     reviewable: !isTrip && Boolean(b.package) && (b.status === "confirmed" || b.status === "completed") && Boolean(end && end < today) && !b.review,

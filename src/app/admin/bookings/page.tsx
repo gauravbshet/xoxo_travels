@@ -5,6 +5,7 @@ import { adminOr404 } from "@/lib/auth/admin";
 import { AdminHeader, Pager, Panel, Table, td, th } from "@/components/admin/ui";
 import { BookingStatus } from "@/components/bookings/booking-status";
 import { Badge, Button, FilterChips } from "@/components/ui";
+import { splitPayments } from "@/lib/payments/ledger";
 import { extraServices } from "@/config/booking";
 import { formatDate, formatINR } from "@/lib/format";
 import type { Prisma } from "@/generated/prisma/client";
@@ -37,7 +38,7 @@ export default async function AdminBookings({ searchParams }: PageProps<"/admin/
     db!.booking.count({ where }),
     db!.booking.findMany({
       where, orderBy: { createdAt: "desc" }, skip: (page - 1) * PER_PAGE, take: PER_PAGE,
-      select: { reference: true, status: true, total: true, visaAssistance: true, esimRequired: true, flightAssistance: true, travelers: true, travelDate: true, createdAt: true, notes: true,
+      select: { reference: true, status: true, total: true, visaAssistance: true, esimRequired: true, flightAssistance: true, travelers: true, travelDate: true, createdAt: true, notes: true, payments: { where: { status: "captured" }, select: { id: true, status: true, amount: true, createdAt: true } },
         user: { select: { email: true } }, package: { select: { title: true } }, groupTrip: { select: { title: true } } },
     }),
   ]);
@@ -90,7 +91,7 @@ export default async function AdminBookings({ searchParams }: PageProps<"/admin/
                 </td>
                 <td className={td}>
                   <BookingStatus status={b.status} />
-                  {b.status === "cancelled" && b.notes?.includes("refund due") && <p className="mt-1 text-xs font-semibold text-coral-700">Refund due</p>}
+                  {splitPayments(b).owed.length > 0 && <p className="mt-1 text-xs font-semibold text-coral-700">Refund due</p>}
                 </td>
               </tr>
             ))}
