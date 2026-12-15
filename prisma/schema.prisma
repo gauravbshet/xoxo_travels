@@ -344,6 +344,8 @@ model PartnerTrip {
   createdAt     DateTime @default(now())
 
   @@index([destinationText, startDate])
+  /// Partner matching by catalogue destination
+  @@index([destinationId, startDate])
   @@index([lat, lng])
   @@index([userId, active])
 }

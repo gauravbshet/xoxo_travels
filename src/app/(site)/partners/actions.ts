@@ -61,32 +61,65 @@ export async function declareTrip(input: unknown): Promise<Result> {
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the form." };
   const t = parsed.data;
   const today = new Date().toISOString().slice(0, 10);
-  if (t.endDate < t.startDate) return { ok: false, message: "The end date must be on or after the start date." };
-  if (t.endDate < today) return { ok: false, message: "Pick dates in the future." };
+  const where = await checkTrip(t, today);
+  if ("message" in where) return { ok: false, message: where.message };
+  const { destinationId, destinationText } = where;
 
-  let destinationId: string | null = null;
-  let destinationText = t.destinationText ?? "";
+  // Count and insert under a lock on the user's row, so two quick submits can't both pass the limit.
+  return db!.$transaction(async (tx): Promise<Result> => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+    const mine = await tx.partnerTrip.findMany({ where: { userId: user.id, active: true, endDate: { gte: new Date(today) } }, select: { destinationId: true, destinationText: true, startDate: true, endDate: true } });
+    if (mine.length >= rules.maxActiveTrips) return { ok: false, message: `You can have ${rules.maxActiveTrips} trips at a time. End one first.` };
+    const start = new Date(t.startDate), end = new Date(t.endDate);
+    const same = mine.some((m) => (destinationId ? m.destinationId === destinationId : m.destinationText.toLowerCase() === destinationText.toLowerCase()) && m.startDate <= end && m.endDate >= start);
+    if (same) return { ok: false, message: `You already have a trip to ${destinationText} on these dates. Edit that one instead.` };
+
+    await tx.partnerTrip.create({
+      data: {
+        userId: user.id, destinationId, destinationText, startDate: start, endDate: end,
+        // Rounded (~1 km) before saving. Never shown to anyone.
+        lat: roundCoord(t.lat, rules.coordDecimals), lng: roundCoord(t.lng, rules.coordDecimals),
+        cityLabel: user.profile?.city ?? "",
+        note: t.note || null,
+      },
+    });
+    return { ok: true };
+  });
+}
+
+/** Dates and destination rules shared by adding and editing a trip. */
+async function checkTrip(t: { destinationId?: string; destinationText?: string; startDate: string; endDate: string }, today: string): Promise<{ destinationId: string | null; destinationText: string } | { message: string }> {
+  if (t.endDate < t.startDate) return { message: "The end date must be on or after the start date." };
+  if (t.endDate < today) return { message: "Pick dates in the future." };
   if (t.destinationId) {
     const d = await db!.destination.findUnique({ where: { id: t.destinationId }, select: { id: true, name: true } });
-    if (!d) return { ok: false, message: "Pick a destination." };
-    destinationId = d.id; destinationText = d.name;
+    if (!d) return { message: "Pick a destination." };
+    return { destinationId: d.id, destinationText: d.name };
   }
-  if (destinationText.length < 2) return { ok: false, message: "Pick or type a destination." };
+  const destinationText = t.destinationText ?? "";
+  if (destinationText.length < 2) return { message: "Pick or type a destination." };
+  return { destinationId: null, destinationText };
+}
 
-  const active = await db!.partnerTrip.count({ where: { userId: user.id, active: true, endDate: { gte: new Date(today) } } });
-  if (active >= rules.maxActiveTrips) return { ok: false, message: `You can have ${rules.maxActiveTrips} trips at a time. End one first.` };
-
-  await db!.partnerTrip.create({
+/** Changes a trip's destination, dates or note. Location is kept unless a new one is shared. */
+export async function updateTrip(input: unknown): Promise<Result> {
+  const { user, error } = await readyUser();
+  if (!user) return { ok: false, message: error };
+  { const l = await limit("partnerTrip", user.id); if (l) return { ok: false, message: l }; }
+  const parsed = tripSchema.extend({ id: z.string().min(1), lat: tripSchema.shape.lat.optional(), lng: tripSchema.shape.lng.optional() }).safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the form." };
+  const t = parsed.data;
+  const where = await checkTrip(t, new Date().toISOString().slice(0, 10));
+  if ("message" in where) return { ok: false, message: where.message };
+  const moved = t.lat !== undefined && t.lng !== undefined;
+  const r = await db!.partnerTrip.updateMany({
+    where: { id: t.id, userId: user.id, active: true },
     data: {
-      userId: user.id, destinationId, destinationText,
-      startDate: new Date(t.startDate), endDate: new Date(t.endDate),
-      // Rounded (~1 km) before saving. Never shown to anyone.
-      lat: roundCoord(t.lat, rules.coordDecimals), lng: roundCoord(t.lng, rules.coordDecimals),
-      cityLabel: user.profile?.city ?? "",
-      note: t.note || null,
+      ...where, startDate: new Date(t.startDate), endDate: new Date(t.endDate), note: t.note || null,
+      ...(moved && { lat: roundCoord(t.lat!, rules.coordDecimals), lng: roundCoord(t.lng!, rules.coordDecimals) }),
     },
   });
-  return { ok: true };
+  return r.count ? { ok: true } : { ok: false, message: "This trip has ended. Add a new one instead." };
 }
 
 export async function endTrip(id: unknown): Promise<Result> {

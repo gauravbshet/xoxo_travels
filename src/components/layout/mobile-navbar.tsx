@@ -26,7 +26,7 @@ export function MobileNavbar({ scrolled }: { scrolled: boolean }) {
   }, [open]);
 
   return (
-    <div className={cn("bg-white transition-shadow duration-base lg:hidden", scrolled ? "shadow-tile" : "border-b border-xo-line")}>
+    <div className={cn("border-b bg-white transition-shadow duration-base lg:hidden", scrolled ? "border-transparent shadow-tile" : "border-xo-line")}>
       <div className="flex h-14 items-center justify-between gap-2 pl-4 pr-1.5 sm:h-16 sm:px-6">
         <Wordmark />
         <div className="flex items-center">

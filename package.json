@@ -15,7 +15,7 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/lib/payments/ledger.test.ts",
+    "test": "tsx --test src/lib/payments/ledger.test.ts src/lib/partner-match.test.ts",
     "check:env": "tsx scripts/check-env.ts",
     "vercel-build": "node scripts/vercel-build.mjs"
   },

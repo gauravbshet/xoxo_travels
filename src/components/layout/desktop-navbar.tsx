@@ -12,7 +12,9 @@ import { Wordmark } from "@/components/brand/wordmark";
 export function DesktopNavbar({ scrolled }: { scrolled: boolean }) {
   const pathname = usePathname();
   const signedIn = useSignedIn();
-  const active = (href: string) => !href.includes("#") && (pathname === href || pathname.startsWith(href + "/"));
+  const under = (href: string) => pathname === href || pathname.startsWith(href + "/");
+  // Chats belong to Find a Partner, so its tab stays lit there too.
+  const active = (href: string) => !href.includes("#") && (under(href) || (href === "/partners" && under("/chat")));
 
   return (
     <div className={cn("hidden border-b bg-white transition-shadow duration-base lg:block", scrolled ? "border-transparent shadow-tile" : "border-xo-line")}>

@@ -44,7 +44,7 @@ async function Lists() {
                   </div>
                 </div>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <RespondButtons id={r.id} />
+                  <RespondButtons id={r.id} name={r.person.name} />
                   <SafetyMenu userId={r.person.userId} name={r.person.name} />
                 </div>
               </li>
@@ -59,7 +59,7 @@ async function Lists() {
             {sent.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/70 bg-paper p-4 shadow-card">
                 <div className="flex items-center gap-3"><Avatar url={r.person.photoUrl} name={r.person.name} size="sm" /><PersonLine {...r.person} /></div>
-                {r.status === "pending" ? <WithdrawButton id={r.id} /> : <span className="text-sm text-ink-mute">Not available</span>}
+                {r.status === "pending" ? <WithdrawButton id={r.id} name={r.person.name} /> : <span className="text-sm text-ink-mute">Not available</span>}
               </li>
             ))}
           </ul>
