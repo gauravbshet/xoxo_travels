@@ -42,9 +42,9 @@
     "semantic_hash": "99f5af200f5b08637e26427333e6ae72"
   },
   "package.json": {
-    "mtime": 1797171819.6251893,
-    "seen": 1797172365.4267116,
-    "ast_hash": "c2ca8baf98dfd36cdf0d5c48ceed3461",
+    "mtime": 1797361892.9201422,
+    "seen": 1797361981.0194893,
+    "ast_hash": "93d4c1f071fa223bcf84e53edacc2309",
     "semantic_hash": ""
   },
   "prisma.config.ts": {
@@ -1716,10 +1716,10 @@
     "semantic_hash": "2fbdd0913d245edd1076225a9fe49421"
   },
   "src/lib/security-headers.ts": {
-    "mtime": 1795801537.6923108,
-    "seen": 1796502306.5405192,
-    "ast_hash": "6033b3eb24bf97021bbb94ab51d74641",
-    "semantic_hash": "6033b3eb24bf97021bbb94ab51d74641"
+    "mtime": 1797361890.04639,
+    "seen": 1797361981.0421462,
+    "ast_hash": "3117e5663905dd4ae268c2fd390167ff",
+    "semantic_hash": ""
   },
   "src/lib/site-url.ts": {
     "mtime": 1795026529.8339548,
@@ -1746,10 +1746,10 @@
     "semantic_hash": "f1e2f67de49a04747a3f9f75cecde63b"
   },
   "src/proxy.ts": {
-    "mtime": 1795801488.2641861,
-    "seen": 1796502306.5405252,
-    "ast_hash": "1594854152fe76ae4ae128ea910c075f",
-    "semantic_hash": "1594854152fe76ae4ae128ea910c075f"
+    "mtime": 1797363109.2534683,
+    "seen": 1797363185.0183773,
+    "ast_hash": "7d7875356d21ab768018b219a322cbbf",
+    "semantic_hash": ""
   },
   "tsconfig.json": {
     "mtime": 1794850591.0755267,
@@ -1899,6 +1899,12 @@
     "mtime": 1797171808.9112394,
     "seen": 1797172365.4776797,
     "ast_hash": "da3b4fefa4eaf73886659533b15abe8d",
+    "semantic_hash": ""
+  },
+  "src/lib/security-headers.test.ts": {
+    "mtime": 1797361890.115137,
+    "seen": 1797361981.0421445,
+    "ast_hash": "36c557a1581d0f5ff3e85738f6489c06",
     "semantic_hash": ""
   },
   "package-lock.json": {

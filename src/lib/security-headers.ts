@@ -44,7 +44,7 @@ export function buildCsp() {
 
   const directives: Record<string, string> = {
     "default-src": "'self'",
-    "script-src": list("'self'", "'unsafe-inline'", dev && "'unsafe-eval'", clerk, "https://challenges.cloudflare.com", "https://checkout.razorpay.com"),
+    "script-src": list("'self'", "'unsafe-inline'", dev && "'unsafe-eval'", clerk, "https://cdn.protect.clerk.com", "https://challenges.cloudflare.com", "https://checkout.razorpay.com"),
     "style-src": "'self' 'unsafe-inline'",
     "img-src": list("'self'", "data:", "blob:", "https://images.unsplash.com", "https://img.clerk.com", media, "https://*.r2.cloudflarestorage.com", "https://*.razorpay.com"),
     "font-src": "'self' data:",
