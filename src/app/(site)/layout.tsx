@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
+import { FooterGate } from "@/components/layout/footer-gate";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { CompareTray } from "@/components/packages/compare-tray";
 import { MotionProvider } from "@/components/motion/motion";
@@ -16,7 +17,9 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
       </div>
       <main id="main" className="flex-1">{children}</main>
       <div className="contents print:hidden">
-        <Footer />
+        <Suspense>
+          <FooterGate><Footer /></FooterGate>
+        </Suspense>
         <CompareTray />
         <Suspense>
           <MobileBottomNav />
