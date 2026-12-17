@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { Skeleton } from "@/components/ui";
 import { PagePlaceholder } from "@/components/layout/page-placeholder";
 import { PhotoUploader } from "@/components/profile/photo-uploader";
@@ -40,6 +41,7 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
 }
 
 async function Content({ searchParams }: { searchParams: PageProps<"/account/profile">["searchParams"] }) {
+  await connection(); // per-request: uses today's date and the signed-in user
   const [sp, user] = await Promise.all([searchParams, getCurrentUser()]);
   if (!user) return <p className="text-ink-soft">Connect the database to set up profiles.</p>;
   const p = await getProfileView(user.id);

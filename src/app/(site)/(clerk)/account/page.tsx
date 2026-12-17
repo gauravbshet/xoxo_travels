@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { cn } from "@/lib/cn";
 import { Button, Photo, Skeleton, VerifiedBadge } from "@/components/ui";
 import { PagePlaceholder } from "@/components/layout/page-placeholder";
@@ -63,6 +64,7 @@ const dates = (b: BookingView) => (b.startDate && b.endDate ? formatDateRange(b.
 /* ───────── dashboard ───────── */
 
 async function Dashboard() {
+  await connection(); // per-request: uses today's date and the signed-in user
   const user = await getCurrentUser();
   if (!user) return <p className="text-ink-soft">Your account details load once the database is connected.</p>;
   const [p, bookings, requests, chats] = await Promise.all([
