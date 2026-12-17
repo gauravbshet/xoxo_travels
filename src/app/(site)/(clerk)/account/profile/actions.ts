@@ -83,7 +83,7 @@ export async function confirmPhoto(key: unknown): Promise<({ ok: true; url: stri
   const old = await db!.profile.findUnique({ where: { userId: user.id }, select: { avatarKey: true } });
   await db!.profile.update({ where: { userId: user.id }, data: { avatarKey: key } });
   if (old?.avatarKey && old.avatarKey !== key) await removeObject("public", old.avatarKey).catch((e) => console.error("[storage] old photo not deleted:", e));
-  return { ok: true, url: publicUrl(key) };
+  return { ok: true, url: publicUrl(key)! }; // the upload just succeeded, so storage is configured
 }
 
 export async function removePhoto(): Promise<Result> {

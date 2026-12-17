@@ -126,8 +126,11 @@ export async function removeObject(bucket: Bucket, key: string) {
 }
 
 /** Public URL for a public-bucket object (profile photos). */
-export function publicUrl(key: string) {
-  return storageMode() === "r2" ? `${cfg().mediaBase!.replace(/\/$/, "")}/${key}` : `/api/media/${key}`;
+/** Null when storage isn't configured in production, so pages show no photo instead of crashing. */
+export function publicUrl(key: string): string | null {
+  let mode;
+  try { mode = storageMode(); } catch { return null; }
+  return mode === "r2" ? `${cfg().mediaBase!.replace(/\/$/, "")}/${key}` : `/api/media/${key}`;
 }
 
 /** Short-lived link to a private object (ID documents, admin only). */

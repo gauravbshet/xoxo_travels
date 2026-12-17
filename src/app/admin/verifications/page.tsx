@@ -42,7 +42,7 @@ export default async function AdminVerifications() {
                   <div className="flex items-center gap-4">
                     <div className="size-14 shrink-0 overflow-hidden rounded-pill bg-sky-100">
                       {/* eslint-disable-next-line @next/next/no-img-element -- user uploads come from storage, not a configured image host */}
-                      {p?.avatarKey ? <img src={publicUrl(p.avatarKey)} alt="" className="size-full object-cover" /> : null}
+                      {p?.avatarKey ? <img src={publicUrl(p.avatarKey) ?? undefined} alt="" className="size-full object-cover" /> : null}
                     </div>
                     <div className="min-w-0 text-sm">
                       <p className="font-semibold text-ink">{p?.displayName ?? "—"} <span className="font-normal text-ink-soft">· {v.user.email}</span></p>
