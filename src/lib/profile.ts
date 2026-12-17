@@ -49,5 +49,5 @@ export async function getProfileView(userId: string): Promise<ProfileView | null
     verification: v ? { status: v.status, note: v.note, documentType: v.documentType, createdAt: v.createdAt.toISOString() } : null,
   };
   const filled = { displayName: view.displayName, photo: view.photoUrl, city: view.city, dateOfBirth: view.dateOfBirth, gender: view.gender };
-  return { ...view, missing: rules.requiredForPartner.filter((k) => !filled[k]) };
+  return { ...view, missing: rules.requiredForPartner.filter((k) => !filled[k] && (k !== "photo" || rules.partnerPhotoRequired)) };
 }

@@ -18,6 +18,8 @@ export const profile = {
   interests: ["Treks", "Beaches", "Road trips", "Food", "Culture", "Nightlife", "Photography", "Wildlife", "Wellness", "Adventure sports", "Backpacking", "Luxury stays"],
   languages: ["English", "Hindi", "Bengali", "Marathi", "Tamil", "Telugu", "Kannada", "Malayalam", "Gujarati", "Punjabi", "Urdu", "Odia"],
   /** Needed before Find a Partner (phase 5). Bio, interests and languages stay optional. */
+  /** shortcut: off until file storage (S3/R2) is set up on Vercel, since photos can't be uploaded yet; set true then. */
+  partnerPhotoRequired: false,
   requiredForPartner: ["displayName", "photo", "city", "dateOfBirth", "gender"] as const,
 } as const;
 

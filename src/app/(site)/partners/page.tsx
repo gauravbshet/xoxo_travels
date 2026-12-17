@@ -17,13 +17,14 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import { db } from "@/lib/db";
 import { findMatches, hubCounts, myTrips, partnerStatus } from "@/lib/partners";
 import { partners as rules } from "@/config/partners";
+import { profile as profileRules } from "@/config/profile";
 import { formatDateRange } from "@/lib/format";
 import { pageMeta } from "@/lib/metadata";
 
 export const metadata: Metadata = { ...pageMeta({ title: "Find a travel partner", description: "Meet travelers heading to the same place on the same dates, within 200 km of you.", path: "/partners" }), robots: { index: false } };
 
 const requiredFields: { key: string; label: string }[] = [
-  { key: "displayName", label: "Display name" }, { key: "photo", label: "Profile photo" }, { key: "city", label: "Home city" },
+  { key: "displayName", label: "Display name" }, ...(profileRules.partnerPhotoRequired ? [{ key: "photo", label: "Profile photo" }] : []), { key: "city", label: "Home city" },
   { key: "dateOfBirth", label: "Date of birth" }, { key: "gender", label: "Gender" },
 ];
 

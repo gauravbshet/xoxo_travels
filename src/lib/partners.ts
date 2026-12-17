@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { boundingBox, roughDistance } from "@/lib/geo";
+import { profile as profileRules } from "@/config/profile";
 import { closestPerTraveller, sharedDays } from "@/lib/partner-match";
 import { ageOn, getProfileView } from "@/lib/profile";
 import { publicUrl } from "@/lib/storage";
@@ -15,7 +16,7 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 /** Profile fields every visible traveler must have filled in. */
 export const completeProfile = {
   discoverable: true,
-  avatarKey: { not: null },
+  ...(profileRules.partnerPhotoRequired ? { avatarKey: { not: null } } : {}),
   city: { not: null },
   dateOfBirth: { not: null },
   gender: { not: null },
