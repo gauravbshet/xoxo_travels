@@ -30,7 +30,7 @@ const jsonLd = {
   image: `${siteUrl}/opengraph-image`,
   telephone: site.phone,
   email: site.email,
-  address: { "@type": "PostalAddress", addressLocality: "Mangaluru", addressRegion: "Karnataka", addressCountry: "IN" },
+  address: { "@type": "PostalAddress", addressLocality: site.address.split(",")[0], addressRegion: "Karnataka", addressCountry: "IN" },
   priceRange: "₹₹",
   sameAs: [site.social.instagram, site.social.facebook, site.social.youtube],
 };

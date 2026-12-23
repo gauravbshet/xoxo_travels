@@ -1,12 +1,8 @@
-/* Navigation for the redesigned site chrome.
-   Flights and Hotels open the matching tab of the homepage booking search
-   (standalone flight/hotel booking is quote-only for now, see booking-search.tsx). */
+/* Navigation for the redesigned site chrome. */
 
 export type ChromeLink = { label: string; short?: string; href: string; badge?: string };
 
 export const desktopNav: ChromeLink[] = [
-  { label: "Flights", href: "/#flights" },
-  { label: "Hotels", href: "/#hotels" },
   { label: "Holiday Packages", short: "Holidays", href: "/holidays" },
   { label: "Explore Destinations", short: "Destinations", href: "/destinations" },
   { label: "Find Travel Partners", short: "Partners", href: "/partners", badge: "New" },
@@ -20,7 +16,6 @@ export const drawerNav: ChromeLink[] = [
   { label: "Find travel partners", href: "/partners", badge: "New" },
   { label: "Offers & coupons", href: "/offers" },
   { label: "Visa assistance", href: "/visa" },
-  { label: "Flights & hotels (quote)", href: "/#flights" },
   { label: "Help centre", href: "/support" },
 ];
 

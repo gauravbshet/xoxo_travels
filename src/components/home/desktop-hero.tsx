@@ -28,7 +28,7 @@ export function DesktopHero() {
           <div className="max-w-[56rem] text-white">
             <Rise delay={0.05}>
               <p className="inline-flex items-center gap-2 rounded-pill bg-white/15 px-3.5 py-1.5 text-[12px] font-bold uppercase tracking-[0.16em] ring-1 ring-white/25 backdrop-blur-sm">
-                <span className="size-1.5 rounded-full bg-xo-yellow" aria-hidden="true" /> Flights · Stays · Holidays · Group trips
+                <span className="size-1.5 rounded-full bg-xo-yellow" aria-hidden="true" /> Holidays · Group trips · Travel partners
               </p>
             </Rise>
             <Rise delay={0.15}>

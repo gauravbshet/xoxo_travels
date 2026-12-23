@@ -32,31 +32,24 @@ export async function getFeaturedReviews(limit = 6): Promise<Review[]> {
   );
 }
 
+// Headline marketing figures (travelers, destinations, rating) are fixed business copy, not live aggregates.
+const TRAVELERS = 3547;
+const DESTINATIONS = 55;
+const RATING = 4.9;
+
 export async function getTrustStats(): Promise<TrustStat[]> {
   "use cache"; cacheLife("hours"); cacheTag(TAGS.reviews);
-  return withDatabaseFallback(
-    "trust statistics",
-    async (client) => {
-      const [travelers, destinations, rating, trips] = await Promise.all([
-        client.booking.aggregate({ _sum: { travelers: true }, where: { status: { in: ["confirmed", "completed"] } } }),
-        client.destination.count(),
-        client.review.aggregate({ _avg: { rating: true }, where: { approved: true } }),
-        client.groupTrip.count({ where: { endDate: { lt: new Date() } } }),
-      ]);
-      return [
-        { label: "Happy travelers", value: travelers._sum.travelers ?? 0, suffix: "+" },
-        { label: "Destinations covered", value: destinations, suffix: "+" },
-        { label: "Average rating", value: Math.round((rating._avg.rating ?? 5) * 10) / 10, decimals: 1, suffix: " / 5" },
-        { label: "Group trips run", value: trips, suffix: "+" },
-      ];
-    },
-    () => [
-      { label: "Travelers since 2019", value: 48000, suffix: "+" },
-      { label: "Destinations covered", value: 120, suffix: "+" },
-      { label: "Average rating", value: 4.8, decimals: 1, suffix: " / 5" },
-      { label: "Group trips run", value: 650, suffix: "+" },
-    ],
+  const trips = await withDatabaseFallback(
+    "group trips run",
+    (client) => client.groupTrip.count({ where: { endDate: { lt: new Date() } } }),
+    () => 650,
   );
+  return [
+    { label: "Happy travelers", value: TRAVELERS, suffix: "+" },
+    { label: "Destinations covered", value: DESTINATIONS, suffix: "+" },
+    { label: "Average rating", value: RATING, decimals: 1, suffix: "/5" },
+    { label: "Group trips run", value: trips, suffix: "+" },
+  ];
 }
 
 /** Every approved review, newest first (the public reviews page). */

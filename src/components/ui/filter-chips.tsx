@@ -47,23 +47,28 @@ export function FilterChips({ label, param, chips, current, base, params }: {
   );
 }
 
-/* Result count, a "Clear filters" link when anything is set, and optional sort tabs. */
-export function ResultsBar({ count, noun, query, clearHref, activeCount, sort }: {
+/* Result count, a "Clear filters" link when anything is set, optional sort tabs,
+   and an optional slot for a filter trigger (e.g. FilterDrawer). */
+export function ResultsBar({ count, noun, query, clearHref, activeCount, sort, filters }: {
   count: number; noun: [string, string]; query?: string; clearHref: string; activeCount: number;
   sort?: { param: string; options: Chip[]; current?: string; base: string; params: URLSearchParams };
+  filters?: React.ReactNode;
 }) {
   return (
     <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-sm text-ink-soft">
-        <strong className="font-semibold text-ink tabular">{count}</strong> {count === 1 ? noun[0] : noun[1]}
-        {query && <> for <strong className="text-ink">“{query}”</strong></>}
-        {activeCount > 0 && (
-          <>
-            <span aria-hidden="true" className="mx-2 text-line">|</span>
-            <Link href={clearHref} scroll={false} className="font-semibold text-sky-600 hover:underline">Clear filters ({activeCount})</Link>
-          </>
-        )}
-      </p>
+      <div className="flex flex-wrap items-center gap-3 text-sm text-ink-soft">
+        {filters}
+        <p>
+          <strong className="font-semibold text-ink tabular">{count}</strong> {count === 1 ? noun[0] : noun[1]}
+          {query && <> for <strong className="text-ink">“{query}”</strong></>}
+          {activeCount > 0 && (
+            <>
+              <span aria-hidden="true" className="mx-2 text-line">|</span>
+              <Link href={clearHref} scroll={false} className="font-semibold text-sky-600 hover:underline">Clear filters ({activeCount})</Link>
+            </>
+          )}
+        </p>
+      </div>
       {sort && (
         <div className="-mx-4 flex items-center gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Sort">
           <span className="mr-1 shrink-0 text-[11px] font-bold uppercase tracking-[0.12em] text-ink-mute">Sort</span>

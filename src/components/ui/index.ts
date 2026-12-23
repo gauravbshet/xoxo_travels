@@ -11,5 +11,6 @@ export { Carousel } from "./carousel";
 export { Rail } from "./rail";
 export { AutoScroller } from "./auto-scroller";
 export { FilterChips, FilterPanel, ResultsBar, EmptyState, PageHeader } from "./filter-chips";
+export { FilterDrawer, type FilterGroup } from "./filter-drawer";
 export { Counter } from "./counter";
 export { CopyCode } from "./copy-code";

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/metadata";
 import { Suspense } from "react";
-import { CardSkeleton, EmptyState, FilterChips, FilterPanel, PageHeader, ResultsBar } from "@/components/ui";
+import { CardSkeleton, EmptyState, FilterDrawer, PageHeader, ResultsBar, type FilterGroup } from "@/components/ui";
 import { PackageCard } from "@/components/packages/package-card";
 import { searchPackages, type PackageFilters } from "@/lib/data/packages";
 import type { Region, Theme } from "@/lib/types";
@@ -11,6 +11,13 @@ export const metadata: Metadata = pageMeta({ title: "Holiday packages", descript
 const REGIONS: Region[] = ["domestic", "international"];
 const THEMES: Theme[] = ["honeymoon", "family", "adventure", "beach", "luxury", "budget", "culture"];
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+
+const FILTER_GROUPS: FilterGroup[] = [
+  { key: "region", label: "Region", options: [{ label: "All" }, { label: "India", value: "domestic" }, { label: "International", value: "international" }] },
+  { key: "theme", label: "Package type", options: [{ label: "Any" }, ...THEMES.map((t) => ({ label: t[0].toUpperCase() + t.slice(1), value: t }))] },
+  { key: "duration", label: "Duration", options: [{ label: "Any" }, { label: "Weekend (≤3N)", value: "weekend" }, { label: "4–6 nights", value: "short" }, { label: "7+ nights", value: "long" }] },
+  { key: "budget", label: "Budget (per person)", options: [{ label: "Any" }, { label: "Under ₹20,000", value: "-20000" }, { label: "₹20,000 – ₹50,000", value: "20000-50000" }, { label: "₹50,000 – ₹1,00,000", value: "50000-100000" }, { label: "₹1,00,000+", value: "100000-" }] },
+];
 
 export default function HolidaysPage({ searchParams }: PageProps<"/holidays">) {
   return (
@@ -37,22 +44,17 @@ async function Results({ searchParams }: { searchParams: PageProps<"/holidays">[
 
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(sp)) if (typeof v === "string" && v) params.set(k, v);
+  const filterBaseParams = new URLSearchParams(params);
+  for (const g of FILTER_GROUPS) filterBaseParams.delete(g.key);
 
   return (
     <>
-      <FilterPanel>
-        <FilterChips label="Region" param="region" base="/holidays" params={params} current={f.region}
-          chips={[{ label: "All" }, { label: "India", value: "domestic" }, { label: "International", value: "international" }]} />
-        <FilterChips label="Theme" param="theme" base="/holidays" params={params} current={f.theme}
-          chips={[{ label: "Any" }, ...THEMES.map((t) => ({ label: t[0].toUpperCase() + t.slice(1), value: t }))]} />
-        <FilterChips label="Length" param="duration" base="/holidays" params={params} current={f.duration}
-          chips={[{ label: "Any" }, { label: "Weekend (≤3N)", value: "weekend" }, { label: "4–6 nights", value: "short" }, { label: "7+ nights", value: "long" }]} />
-      </FilterPanel>
-
       <ResultsBar
         count={results.length} noun={["package", "packages"]} query={f.destination}
         activeCount={[f.region, f.theme, f.duration, f.budget].filter(Boolean).length}
         clearHref={f.destination ? `/holidays?destination=${encodeURIComponent(f.destination)}` : "/holidays"}
+        filters={<FilterDrawer base="/holidays" params={filterBaseParams} groups={FILTER_GROUPS}
+          current={{ region: f.region, theme: f.theme, duration: f.duration, budget: f.budget }} />}
         sort={{ param: "sort", base: "/holidays", params, current: f.sort === "popular" ? undefined : f.sort,
           options: [{ label: "Popular" }, { label: "Price: low to high", value: "price-asc" }, { label: "Price: high to low", value: "price-desc" }, { label: "Top rated", value: "rating" }] }}
       />

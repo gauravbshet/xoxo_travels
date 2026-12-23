@@ -1,14 +1,14 @@
 export const site = {
   name: "XOXO Travels",
   tagline: "Plan less. Travel more.",
-  phone: "+91 98765 43210",
-  email: "hello@xoxotravels.in",
-  address: "Mangaluru, Karnataka, India",
+  phone: "+91 81232 38299",
+  email: "info@xoxo.travel",
+  address: "Shivamogga, Karnataka, India",
   social: {
-    instagram: "https://instagram.com/",
-    facebook: "https://facebook.com/",
-    youtube: "https://youtube.com/",
-    whatsapp: "https://wa.me/919876543210",
+    instagram: "https://www.instagram.com/xoxotravel.in?avpt=MTJwMHdxZWZmd21naA==",
+    facebook: "https://www.facebook.com/share/1Jfq7LtLsc/",
+    youtube: "https://youtube.com/@xoxotravel?si=iHfI13eZsEQB3y82",
+    whatsapp: "https://wa.me/918123238299",
   },
 } as const;
 

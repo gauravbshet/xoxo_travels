@@ -6,7 +6,7 @@ export const invoice = {
   sellerName: "XOXO Travels",
   /** Your 15-character GSTIN. Leave empty until registered; the invoice then says "GSTIN: applied for". */
   gstin: "",
-  sellerAddress: "Mangaluru, Karnataka, India",
+  sellerAddress: "Shivamogga, Karnataka, India",
   sellerState: "Karnataka",
   sellerStateCode: "29",
   /** SAC for tour operator services. */
