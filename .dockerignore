@@ -1,0 +1,15 @@
+# Keep the image small and keep development settings out. .env.production is the only env file sent.
+node_modules
+.next
+.open-next
+.wrangler
+.git
+.claude
+graphify-out
+.env
+.env.local
+.env.*.local
+.env.development
+.env.example
+npm-debug.log*
+.uploads

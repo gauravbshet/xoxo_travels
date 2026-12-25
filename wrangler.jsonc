@@ -1,0 +1,20 @@
+{
+  // Cloudflare Containers: a small Worker (cloudflare/worker.js) forwards every request to the
+  // Next.js site, which runs as a normal Node.js server in a container built from ./Dockerfile.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "xoxo-travels",
+  "main": "cloudflare/worker.js",
+  "compatibility_date": "2026-12-23",
+  "containers": [
+    {
+      "class_name": "Site",
+      "scheduling_policy": "durable_object",
+      "images": { "base": { "dockerfile": "./Dockerfile" } }
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "SITE", "class_name": "Site" }] },
+  "exports": { "Site": { "type": "durable-object", "storage": "sqlite" } },
+  // Maintenance job (expire unpaid bookings, retry confirmation emails) every 15 minutes.
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "observability": { "enabled": true }
+}

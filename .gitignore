@@ -45,3 +45,6 @@ next-env.d.ts
 
 # local dev uploads (storage fallback)
 /.uploads
+
+# Cloudflare (wrangler) local state
+.wrangler
