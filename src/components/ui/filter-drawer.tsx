@@ -20,12 +20,10 @@ export function FilterDrawer({ base, params, groups, current }: {
 
   React.useEffect(() => {
     if (!open) return;
-    setPending(current);
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", onKey);
     return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const apply = () => {
@@ -40,7 +38,7 @@ export function FilterDrawer({ base, params, groups, current }: {
 
   return (
     <div className="relative">
-      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}
+      <button type="button" onClick={() => { setPending(current); setOpen(true); }} aria-haspopup="dialog" aria-expanded={open}
         className="inline-flex h-9 items-center gap-2 rounded-pill border border-line bg-paper px-3.5 text-sm font-semibold text-ink-soft shadow-sm transition-colors duration-fast hover:border-sky-500 hover:text-sky-700">
         <SlidersHorizontal className="size-4" />
         Filters

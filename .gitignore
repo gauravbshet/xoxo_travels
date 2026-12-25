@@ -48,3 +48,6 @@ next-env.d.ts
 
 # Cloudflare (wrangler) local state
 .wrangler
+.open-next
+# wrangler dev settings (holds keys)
+.dev.vars
