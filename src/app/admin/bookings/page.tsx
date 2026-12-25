@@ -51,7 +51,7 @@ export default async function AdminBookings({ searchParams }: PageProps<"/admin/
 
   return (
     <>
-      <AdminHeader title="Bookings" blurb={`${total} ${total === 1 ? "booking" : "bookings"}. Open one to cancel or refund it.`} />
+      <AdminHeader title="Bookings" blurb={`${total} ${total === 1 ? "booking" : "bookings"}. Open one to cancel or refund it.`} action={<a href="/admin/tcs" className="text-sm font-semibold text-sky-600 hover:underline">Download TCS report (CSV)</a>} />
       <Panel className="mb-4 px-4 sm:px-5">
         <FilterChips label="Status" param="status" base="/admin/bookings" params={params} current={status}
           chips={[{ label: "All" }, ...STATUSES.map((s) => ({ label: s[0].toUpperCase() + s.slice(1), value: s }))]} />

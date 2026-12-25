@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Block, ContentHero, DraftNotice, Prose } from "@/components/content/blocks";
+import { Block, ContentHero, Prose } from "@/components/content/blocks";
 import { site } from "@/config/site";
 import { pageMeta } from "@/lib/metadata";
 
@@ -13,14 +13,14 @@ export default function PrivacyPolicy() {
       <ContentHero eyebrow="Policies" title="Privacy policy" blurb="What we collect, why we need it, and how you stay in control." />
       <div className="container-x">
         <Block className="pb-14">
-          <DraftNotice />
           <Prose>
             <h2>What we collect</h2>
             <ul>
               <li><strong>Account:</strong> your name, email and phone, through our sign-in provider (Clerk).</li>
               <li><strong>Bookings:</strong> traveler names and ages, contact details, the trip, dates, any extras you request, and payment status.</li>
+              <li><strong>PAN:</strong> the lead traveler&apos;s PAN, required for every booking. On overseas trips we collect 2% TCS against it and report it to the Income Tax Department, as the law requires. It is shown masked everywhere except to our staff.</li>
               <li><strong>Payments:</strong> handled by Razorpay. We receive a payment reference and status; we never see or store your card, UPI or bank details.</li>
-              <li><strong>Profile (optional):</strong> display name, photo, city, date of birth, gender, interests and languages, if you set up a travel profile.</li>
+              <li><strong>Profile (optional):</strong> display name, photo, city, date of birth, gender, interests and languages, if you set up a travel profile. Anyone who has the direct link to your profile photo can open it. We remove hidden details, such as where it was taken, before a photo is uploaded.</li>
               <li><strong>ID verification (optional):</strong> an image of a government ID, seen only by our review team and deleted as soon as it is reviewed. We keep only the result.</li>
               <li><strong>Find a Partner (optional):</strong> your declared trips, and your location rounded to about 1 km, used only to measure distance. Other travelers see your city, never your location.</li>
               <li><strong>Messages:</strong> chats and photos with travelers you’ve connected with, stored so the conversation is there when you return.</li>
@@ -28,7 +28,7 @@ export default function PrivacyPolicy() {
             </ul>
             <h2>Why we use it</h2>
             <ul>
-              <li>To take and manage bookings, process payments and refunds, and issue GST invoices.</li>
+              <li>To take and manage bookings, process payments and refunds, and issue GST invoices, and collect and report TCS on overseas trips.</li>
               <li>To contact you about your trip and send booking emails.</li>
               <li>To run Find a Partner safely, including handling reports and blocks.</li>
               <li>To meet legal, tax and accounting obligations.</li>
@@ -45,7 +45,7 @@ export default function PrivacyPolicy() {
               <li>Block or report anyone from their card, request or chat.</li>
             </ul>
             <h2>Contact</h2>
-            <p>{site.name}, {site.address}. Email <strong>{site.email}</strong>.</p>
+            <p>{site.name}, {site.office}. Email <strong>{site.email}</strong>.</p>
           </Prose>
         </Block>
       </div>

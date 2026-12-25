@@ -51,7 +51,7 @@ export async function deleteAccount(clerkId: string): Promise<"missing" | "delet
     await tx.profile.deleteMany({ where: { userId: id } });
 
     // Bookings that never took money: close them and drop the traveller details.
-    const unpaid = { userId: id, payments: { none: { status: { in: ["captured" as const, "refunded" as const] } } } };
+    const unpaid = { userId: id, payments: { none: { status: { in: ["captured" as const, "refund_pending" as const, "refunded" as const] } } } };
     await tx.booking.updateMany({ where: { ...unpaid, status: "pending" }, data: { status: "cancelled" } });
     await tx.booking.updateMany({ where: unpaid, data: { travelerDetails: Prisma.DbNull } });
 

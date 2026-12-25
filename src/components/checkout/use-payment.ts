@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { acceptPath } from "@/config/terms";
 import { mockPayment, reportPaymentFailed, startPayment, verifyPayment, type StartPaymentResult } from "@/app/(site)/checkout/payment-actions";
 
 type RazorpayResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
@@ -30,18 +31,31 @@ export function usePayment(reference: string) {
   const router = useRouter();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
+  /** Money may have left the account but we have no result yet: show a wait message and block a second payment. */
+  const [checking, setChecking] = React.useState(false);
   const [mock, setMock] = React.useState<MockOrder | null>(null);
 
-  const finish = React.useCallback((r: { ok: true } | { ok: false; message: string }) => {
+  const finish = React.useCallback((r: { ok: true } | { ok: false; message: string; pending?: true }) => {
     setMock(null);
     if (r.ok) { router.push(`/checkout/confirmation?ref=${reference}`); return; }
-    setBusy(false); setError(r.message);
+    setBusy(false); setError(r.message); setChecking(Boolean(r.pending));
   }, [router, reference]);
+
+  /** Runs a step after the customer may have paid. A dropped connection must not leave a frozen button. */
+  const settle = React.useCallback(async (verify: () => Promise<{ ok: true } | { ok: false; message: string; pending?: true }>) => {
+    try { finish(await verify()); }
+    catch { finish({ ok: false, pending: true, message: "We're checking your payment, but the connection dropped. Don't pay again: your booking will be confirmed automatically if the payment went through." }); }
+  }, [finish]);
 
   const pay = async () => {
     setBusy(true); setError("");
-    const order = await startPayment(reference);
-    if (!order.ok) { setBusy(false); return setError(order.message); }
+    let order;
+    try { order = await startPayment(reference); }
+    catch { setBusy(false); return setError("We couldn't start the payment. Nothing was charged. Check your connection and try again."); }
+    if (!order.ok) {
+      if (order.terms) return window.location.assign(acceptPath(location.pathname + location.search)); // back here after accepting
+      setBusy(false); return setError(order.message);
+    }
     if (order.mode === "mock") { setBusy(false); return setMock(order); }
 
     if (!(await loadRazorpay()) || !window.Razorpay) { setBusy(false); return setError("The payment window didn't load. Check your connection and try again."); }
@@ -49,7 +63,7 @@ export function usePayment(reference: string) {
       key: order.keyId, order_id: order.orderId, amount: order.amount, currency: "INR",
       name: "XOXO Travels", description: order.description, prefill: order.prefill,
       theme: { color: "#0a6b52" },
-      handler: async (r: RazorpayResponse) => finish(await verifyPayment({ orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature })),
+      handler: (r: RazorpayResponse) => settle(() => verifyPayment({ orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature })),
       modal: { ondismiss: () => setBusy(false) },
     });
     rzp.on("payment.failed", (r) => {
@@ -62,8 +76,8 @@ export function usePayment(reference: string) {
   const runMock = async (kind: "success" | "fail") => {
     if (!mock) return;
     setBusy(true);
-    finish(await mockPayment({ orderId: mock.orderId, outcome: kind }));
+    await settle(() => mockPayment({ orderId: mock.orderId, outcome: kind }));
   };
 
-  return { pay, runMock, busy, error, mock };
+  return { pay, runMock, busy, error, mock, checking };
 }

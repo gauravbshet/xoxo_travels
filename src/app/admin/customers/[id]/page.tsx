@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { adminOr404 } from "@/lib/auth/admin";
 import { AdminHeader, Panel, Table, td, th } from "@/components/admin/ui";
-import { VisibilityButton } from "@/components/admin/moderation-buttons";
+import { RemovePhotoButton, VisibilityButton } from "@/components/admin/moderation-buttons";
 import { BookingStatus } from "@/components/bookings/booking-status";
 import { Avatar } from "@/components/partners/person";
 import { Badge } from "@/components/ui";
@@ -58,6 +58,7 @@ export default async function AdminCustomer({ params }: PageProps<"/admin/custom
             <div className="flex justify-between"><dt className="text-ink-mute">Requests sent</dt><dd>{u._count.sentRequests}</dd></div>
             <div className="flex justify-between"><dt className="text-ink-mute">Reports made</dt><dd>{u._count.reportsMade}</dd></div>
           </dl>
+          {p?.avatarKey && <RemovePhotoButton userId={u.id} />}
           {p && <VisibilityButton userId={u.id} discoverable={p.discoverable} />}
         </Panel>
 

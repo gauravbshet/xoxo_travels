@@ -9,7 +9,7 @@ import { getBookingById } from "@/lib/data/bookings";
 import { ensureInvoiceNumber, rupeesInWords } from "@/lib/invoice";
 import { splitPayments } from "@/lib/payments/ledger";
 import { invoice as cfg } from "@/config/invoice";
-import { booking as rules } from "@/config/booking";
+import { booking as rules, maskPan } from "@/config/booking";
 import { formatDate, formatDateRange } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Tax invoice", robots: { index: false } };
@@ -31,8 +31,8 @@ async function Invoice({ params }: { params: PageProps<"/account/bookings/[refer
 
   const row = await db.booking.findUnique({
     where: { reference },
-    select: { id: true, userId: true, subtotal: true, discount: true, tax: true, total: true, status: true, travelers: true, notes: true,
-      payments: { where: { status: { in: ["captured", "refunded"] } }, orderBy: { createdAt: "asc" }, select: { id: true, status: true, amount: true, createdAt: true, razorpayPaymentId: true, method: true, updatedAt: true } } },
+    select: { id: true, userId: true, subtotal: true, discount: true, tax: true, tcs: true, pan: true, total: true, status: true, travelers: true, notes: true,
+      payments: { where: { status: { in: ["captured", "refund_pending", "refunded"] } }, orderBy: { createdAt: "asc" }, select: { id: true, status: true, amount: true, createdAt: true, razorpayPaymentId: true, method: true, updatedAt: true } } },
   });
   // Owners and admins only; a 404-style message otherwise (don't reveal the booking exists).
   if (!row || (row.userId !== user.id && user.role !== "admin")) {
@@ -121,9 +121,16 @@ async function Invoice({ params }: { params: PageProps<"/account/bookings/[refer
             ) : (
               <div className="flex justify-between"><dt className="text-ink-soft">IGST @ {ratePct}%</dt><dd className="tabular">{money(row.tax)}</dd></div>
             )}
-            <div className="flex justify-between border-t border-line pt-2 text-base font-bold"><dt>Total</dt><dd className="tabular">{money(row.total)}</dd></div>
+            <div className="flex justify-between border-t border-line pt-2 text-base font-bold"><dt>Invoice total</dt><dd className="tabular">{money(row.total - row.tcs)}</dd></div>
+            {row.tcs > 0 && (
+              <>
+                {/* TCS is income tax collected for the government, not part of the GST invoice value. */}
+                <div className="flex justify-between"><dt className="text-ink-soft">TCS u/s 206C(1G) @ {rules.tcsRate * 100}%{row.pan ? ` (PAN ${maskPan(row.pan)})` : ""}</dt><dd className="tabular">{money(row.tcs)}</dd></div>
+                <div className="flex justify-between font-semibold"><dt>Amount received</dt><dd className="tabular">{money(row.total)}</dd></div>
+              </>
+            )}
           </dl>
-          <p className="mt-3 text-right text-xs text-ink-soft">{rupeesInWords(row.total / 100)}</p>
+          <p className="mt-3 text-right text-xs text-ink-soft">{rupeesInWords((row.total - row.tcs) / 100)}</p>
         </div>
 
         <footer className="space-y-1 border-t border-line pt-4 text-xs text-ink-mute">

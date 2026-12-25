@@ -4,9 +4,10 @@ import * as React from "react";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { Badge, Button, Field, Input, Photo } from "@/components/ui";
-import { booking, extraServices, priceFor, type ExtraServices } from "@/config/booking";
+import { PAN_RE, booking, extraServices, priceFor, type ExtraServices } from "@/config/booking";
 import { formatINR } from "@/lib/format";
 import { applyCoupon, createBooking } from "@/app/(site)/checkout/actions";
+import { acceptPath } from "@/config/terms";
 import { PayPanel } from "./pay-panel";
 
 export type CheckoutFormItem = {
@@ -22,6 +23,8 @@ export type CheckoutFormItem = {
   durationLabel: string;
   leader: string | null;
   backHref: string;
+  /** International trip: TCS applies. */
+  overseas: boolean;
 };
 
 type Person = { name: string; age: string };
@@ -109,6 +112,7 @@ export function CheckoutForm({ item, account }: { item: CheckoutFormItem; accoun
   const [people, setPeople] = React.useState<Person[]>(() =>
     Array.from({ length: item.travelers }, (_, i) => ({ name: i === 0 ? account.name : "", age: "" })));
   const [phone, setPhone] = React.useState(account.phone);
+  const [pan, setPan] = React.useState("");
   const [services, setServices] = React.useState<ExtraServices>({ visa: false, esim: false, flights: false });
   const [couponOpen, setCouponOpen] = React.useState(false);
   const [code, setCode] = React.useState("");
@@ -119,7 +123,7 @@ export function CheckoutForm({ item, account }: { item: CheckoutFormItem; accoun
   const [error, setError] = React.useState("");
   const [done, setDone] = React.useState<{ reference: string; total: number } | null>(null);
 
-  const price = priceFor(item.perPerson, item.travelers, coupon?.discount ?? 0);
+  const price = priceFor(item.perPerson, item.travelers, coupon?.discount ?? 0, item.overseas);
   const setPerson = (i: number, patch: Partial<Person>) => setPeople((ps) => ps.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const pax = `${item.travelers} ${item.travelers === 1 ? "traveler" : "travelers"}`;
   const freeCancelDays = booking.cancellation[0].minDays;
@@ -137,11 +141,13 @@ export function CheckoutForm({ item, account }: { item: CheckoutFormItem; accoun
     e.preventDefault();
     setError("");
     if (!phone.trim()) return setError("Enter a phone number so we can reach you.");
+    if (!PAN_RE.test(pan)) return setError("Enter the lead traveler's PAN, like ABCDE1234F.");
     if (people.some((p) => p.name.trim().length < 2 || p.age === "")) return setError("Enter a name and age for every traveler.");
     if (Number(people[0].age) < booking.leadMinAge) return setError(`The lead traveler must be at least ${booking.leadMinAge}.`);
     startSave(async () => {
-      const r = await createBooking({ ref, phone, travelers: people.map((p) => ({ name: p.name, age: p.age })), coupon: coupon?.code, services });
+      const r = await createBooking({ ref, phone, pan, travelers: people.map((p) => ({ name: p.name, age: p.age })), coupon: coupon?.code, services });
       if (r.ok) { setDone({ reference: r.reference, total: r.total }); window.scrollTo({ top: 0 }); }
+      else if (r.terms) window.location.assign(acceptPath(location.pathname + location.search)); // Terms changed while the form was open
       else setError(r.message);
     });
   };
@@ -172,6 +178,9 @@ export function CheckoutForm({ item, account }: { item: CheckoutFormItem; accoun
               </Field>
               <Field label="Mobile number" htmlFor={`${uid}-phone`} hint="For trip-day updates only">
                 <Input id={`${uid}-phone`} type="tel" autoComplete="tel" inputMode="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" />
+              </Field>
+              <Field label="PAN of lead traveler" htmlFor={`${uid}-pan`} hint={item.overseas ? "Required: 2% TCS is collected on overseas trips against this PAN" : "Required for every booking, for tax records"}>
+                <Input id={`${uid}-pan`} required autoComplete="off" spellCheck={false} maxLength={10} value={pan} onChange={(e) => setPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} placeholder="ABCDE1234F" aria-invalid={pan.length === 10 && !PAN_RE.test(pan)} className="uppercase tracking-wider" />
               </Field>
             </div>
           </Step>
@@ -271,6 +280,7 @@ export function CheckoutForm({ item, account }: { item: CheckoutFormItem; accoun
                   <div className="flex justify-between"><dt className="text-ink-soft">{formatINR(item.perPerson)} × {pax}</dt><dd className="tabular text-ink">{formatINR(price.subtotal)}</dd></div>
                   {price.discount > 0 && <div className="flex justify-between"><dt className="text-ink-soft">Coupon discount</dt><dd className="tabular font-semibold text-leaf-700">−{formatINR(price.discount)}</dd></div>}
                   <div className="flex justify-between"><dt className="text-ink-soft">{booking.gstLabel}</dt><dd className="tabular text-ink">{formatINR(price.gst)}</dd></div>
+                  {price.tcs > 0 && <div className="flex justify-between"><dt className="text-ink-soft">{booking.tcsLabel}</dt><dd className="tabular text-ink">{formatINR(price.tcs)}</dd></div>}
                   <div className="mt-2 flex items-end justify-between border-t border-dashed border-line pt-3">
                     <dt className="font-semibold text-ink">Total to pay<span className="block text-xs font-normal text-ink-mute">Incl. all taxes</span></dt>
                     <dd className="font-display text-3xl font-extrabold tabular text-ink">{formatINR(price.total)}</dd>
@@ -299,7 +309,7 @@ export function CheckoutForm({ item, account }: { item: CheckoutFormItem; accoun
       {/* Mobile: total and the main action stay in reach */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur lg:hidden" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <div className="flex items-center justify-between gap-3">
-          <p className="leading-tight"><span className="block text-xs text-ink-mute">Total incl. GST</span><span className="font-display text-xl font-extrabold tabular text-ink">{formatINR(price.total)}</span></p>
+          <p className="leading-tight"><span className="block text-xs text-ink-mute">Total incl. taxes</span><span className="font-display text-xl font-extrabold tabular text-ink">{formatINR(price.total)}</span></p>
           <Button type="submit" form={formId} size="md" disabled={saving} className="gap-2"><Svg d={Icon.lock} className="size-4" />{saving ? "Saving…" : "Continue"}</Button>
         </div>
       </div>

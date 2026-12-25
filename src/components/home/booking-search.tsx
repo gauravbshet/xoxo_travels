@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { CalendarDays, PlaneLanding, PlaneTakeoff, Search, TreePalm, Users, UsersRound, type LucideIcon } from "lucide-react";
+import { CalendarDays, MapPin, Search, TreePalm, Users, UsersRound, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { popularDestinations } from "@/config/media";
 
@@ -15,19 +15,16 @@ const TABS: { id: TabId; label: string; short: string; icon: LucideIcon; hash: s
   { id: "group", label: "Group Trips", short: "Group Trips", icon: UsersRound, hash: "#group-trips" },
 ];
 
-const CITIES = ["Mumbai", "Delhi", "Bengaluru", "Chennai", "Hyderabad", "Kolkata", "Pune", "Ahmedabad", "Kochi", "Mangaluru", "Jaipur", "Goa"];
-
-type Labels = { from: string; to: string; date: string; pax: string; cta: string; fromPh: string; toPh: string };
+type Labels = { destination: string; date: string; pax: string; cta: string; destinationPh: string };
 const LABELS: Record<TabId, Labels> = {
-  holidays: { from: "From", to: "To", date: "Travel dates", pax: "Travellers", cta: "Search", fromPh: "Your city", toPh: "Goa, Bali, Kashmir…" },
-  group: { from: "From", to: "To", date: "Travel dates", pax: "Travellers", cta: "Search", fromPh: "Your city", toPh: "Ladakh, Bali, Kerala…" },
+  holidays: { destination: "Destination", date: "Travel dates", pax: "Travellers", cta: "Search", destinationPh: "Goa, Bali, Kashmir…" },
+  group: { destination: "Destination", date: "Travel dates", pax: "Travellers", cta: "Search", destinationPh: "Ladakh, Bali, Kerala…" },
 };
 
 export function BookingSearch({ variant }: { variant: "desktop" | "mobile" }) {
   const router = useRouter();
   const rootRef = React.useRef<HTMLDivElement>(null);
   const [tab, setTab] = React.useState<TabId>("holidays");
-  const [to, setTo] = React.useState("");
   const uid = React.useId();
   const desktop = variant === "desktop";
   const L = LABELS[tab];
@@ -59,10 +56,10 @@ export function BookingSearch({ variant }: { variant: "desktop" | "mobile" }) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const get = (k: string) => String(fd.get(k) ?? "").trim();
-    const date = get("date"), pax = get("pax") || "2";
+    const destination = get("destination"), date = get("date"), pax = get("pax") || "2";
 
     const p = new URLSearchParams();
-    if (to) p.set("destination", to);
+    if (destination) p.set("destination", destination);
     if (tab === "holidays") {
       if (pax) p.set("travelers", pax);
       router.push(`/holidays${p.size ? `?${p}` : ""}`);
@@ -105,18 +102,12 @@ export function BookingSearch({ variant }: { variant: "desktop" | "mobile" }) {
       </div>
 
       <form id={`${uid}-panel`} role="tabpanel" aria-labelledby={`${uid}-tab-${tab}`} onSubmit={submit}
-        className={cn("grid gap-2.5", desktop ? "mt-3 grid-cols-[1fr_1fr_0.85fr_0.7fr_auto] items-stretch gap-3 px-1" : "grid-cols-2")}
+        className={cn("grid gap-2.5", desktop ? "mt-3 grid-cols-[1.5fr_1fr_0.8fr_auto] items-stretch gap-3 px-1" : "grid-cols-2")}
       >
-        {/* From */}
-        <div className={field}>
-          <label htmlFor={`${uid}-from`} className={label}><PlaneTakeoff className="size-3.5" />{L.from}</label>
-          <input id={`${uid}-from`} name="from" list={`${uid}-cities`} placeholder={L.fromPh} autoComplete="off" className={input} />
-        </div>
-
-        {/* To */}
-        <div className={cn(field, desktop && "pl-6")}>
-          <label htmlFor={`${uid}-to`} className={label}><PlaneLanding className="size-3.5" />{L.to}</label>
-          <input id={`${uid}-to`} name="to" value={to} onChange={(e) => setTo(e.target.value)} list={`${uid}-dest`} placeholder={L.toPh} autoComplete="off" className={input} />
+        {/* Destination */}
+        <div className={cn(field, !desktop && "col-span-2")}>
+          <label htmlFor={`${uid}-destination`} className={label}><MapPin className="size-3.5" />{L.destination}</label>
+          <input id={`${uid}-destination`} name="destination" list={`${uid}-dest`} placeholder={L.destinationPh} autoComplete="off" className={input} />
         </div>
 
         {/* Date */}
@@ -143,7 +134,6 @@ export function BookingSearch({ variant }: { variant: "desktop" | "mobile" }) {
         </motion.button>
       </form>
 
-      <datalist id={`${uid}-cities`}>{CITIES.map((c) => <option key={c} value={c} />)}</datalist>
       <datalist id={`${uid}-dest`}>{popularDestinations.map((d) => <option key={d} value={d} />)}</datalist>
     </div>
   );

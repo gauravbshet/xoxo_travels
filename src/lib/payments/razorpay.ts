@@ -1,5 +1,10 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { ensureCaptured, type RzpPayment } from "./capture";
+import { planRefund, type ExistingRefund } from "./refund-plan";
+
+/** Razorpay answered and said no (status in `status`). Anything else thrown is "we don't know what happened". */
+export class RzpError extends Error { constructor(message: string, readonly status: number) { super(message); } }
 
 /* Razorpay over its REST API and HMAC signatures. No SDK dependency: the
    order call is one POST, and verification is node:crypto.
@@ -43,21 +48,24 @@ export function publicKeyId() {
   return id;
 }
 
-/** Creates a Razorpay order. Amount in paise. */
-export async function createOrder(input: { amount: number; receipt: string; notes?: Record<string, string> }): Promise<{ id: string; amount: number; currency: string }> {
+/** One Razorpay call, with a time limit so a slow Razorpay can't hold a checkout open. */
+async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const id = keyId(), secret = keySecret();
   if (!id || !secret) throw new Error("Razorpay keys are missing.");
-  const res = await fetch("https://api.razorpay.com/v1/orders", {
-    method: "POST",
+  const res = await fetch(`https://api.razorpay.com/v1${path}`, {
+    method,
     headers: { "Content-Type": "application/json", Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}` },
-    body: JSON.stringify({ amount: input.amount, currency: "INR", receipt: input.receipt, notes: input.notes ?? {} }),
+    body: body === undefined ? undefined : JSON.stringify(body),
     cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
   });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`Razorpay order failed (${res.status}): ${detail.slice(0, 200)}`);
-  }
-  const order = (await res.json()) as { id: string; amount: number; currency: string };
+  if (!res.ok) throw new RzpError(`Razorpay ${method} ${path.split("/").slice(0, 2).join("/")} failed (${res.status}): ${(await res.text().catch(() => "")).slice(0, 200)}`, res.status);
+  return (await res.json()) as T;
+}
+
+/** Creates a Razorpay order. Amount in paise. */
+export async function createOrder(input: { amount: number; receipt: string; notes?: Record<string, string> }): Promise<{ id: string; amount: number; currency: string }> {
+  const order = await call<{ id: string; amount: number; currency: string }>("POST", "/orders", { amount: input.amount, currency: "INR", receipt: input.receipt, notes: input.notes ?? {} });
   return { id: order.id, amount: order.amount, currency: order.currency };
 }
 
@@ -82,17 +90,24 @@ export function verifyWebhookSignature(rawBody: string, signature: string) {
   return safeEqualHex(expected, signature);
 }
 
-/** Refunds a captured payment (amount in paise). Returns Razorpay's refund id. */
-export async function createRefund(paymentId: string, amount: number, notes: Record<string, string>): Promise<{ id: string; status: string }> {
-  const id = keyId(), secret = keySecret();
-  if (!id || !secret) throw new Error("Razorpay keys are missing.");
-  const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}/refund`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}` },
-    body: JSON.stringify({ amount, notes }),
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`Razorpay refund failed (${res.status}): ${(await res.text().catch(() => "")).slice(0, 200)}`);
-  const r = (await res.json()) as { id: string; status: string };
-  return { id: r.id, status: r.status };
+/**
+ * Makes sure `amount` paise has been refunded on a payment, and returns the refund id.
+ * It asks Razorpay what was already refunded first, so calling it again after a lost reply never pays twice.
+ */
+export async function refundUpTo(paymentId: string, amount: number, notes: Record<string, string>): Promise<{ id: string }> {
+  const path = `/payments/${encodeURIComponent(paymentId)}/refund`;
+  const { items } = await call<{ items: ExistingRefund[] }>("GET", `/payments/${encodeURIComponent(paymentId)}/refunds?count=100`);
+  const plan = planRefund(items, amount);
+  if (plan.action === "done") return { id: plan.refundId };
+  return { id: (await call<{ id: string }>("POST", path, { amount: plan.amount, notes })).id };
+}
+
+/** The payment as Razorpay holds it, captured first if the bank only authorized it. Null when the money isn't ours yet. */
+export function capturedPayment(paymentId: string) {
+  const enc = encodeURIComponent;
+  return ensureCaptured(
+    (id) => call<RzpPayment>("GET", `/payments/${enc(id)}`),
+    (p) => call<RzpPayment>("POST", `/payments/${enc(p.id)}/capture`, { amount: p.amount, currency: p.currency }),
+    paymentId,
+  );
 }

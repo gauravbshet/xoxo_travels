@@ -3,7 +3,12 @@ export const site = {
   tagline: "Plan less. Travel more.",
   phone: "+91 81232 38299",
   email: "info@xoxo.travel",
+  /** Staff inbox for alerts that need action (refunds due, failed refunds). Not shown on the site. */
+  alertsEmail: "websitexoxotravel@gmail.com",
+  /** City line. Used for "started in …" and the structured-data locality, so keep the city first. */
   address: "Shivamogga, Karnataka, India",
+  /** Full registered office address, shown in the footer and policies. */
+  office: "No.2998/165, S.V Complex, Sagara Road, Gadikoppa, Shivamogga - 577205, Karnataka, India",
   social: {
     instagram: "https://www.instagram.com/xoxotravel.in?avpt=MTJwMHdxZWZmd21naA==",
     facebook: "https://www.facebook.com/share/1Jfq7LtLsc/",

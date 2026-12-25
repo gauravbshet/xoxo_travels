@@ -6,6 +6,7 @@ import { AdminHeader, Panel, Table, td, th } from "@/components/admin/ui";
 import { RevenueChart } from "@/components/admin/revenue-chart";
 import { BookingStatus } from "@/components/bookings/booking-status";
 import { formatDate, formatINR } from "@/lib/format";
+import { splitPayments } from "@/lib/payments/ledger";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -30,6 +31,18 @@ export default async function AdminOverview() {
     client.package.count({ where: { active: true } }),
   ]);
 
+  // Refunds due: money held that should go back, or a refund Razorpay hasn't confirmed. Only bookings that can owe are loaded.
+  const doublePaid = await client.payment.groupBy({ by: ["bookingId"], where: { status: "captured" }, having: { bookingId: { _count: { gt: 1 } } } });
+  const maybeOwing = await client.booking.findMany({
+    where: { OR: [
+      { status: { notIn: [...PAID] }, payments: { some: { status: "captured" } } },
+      { payments: { some: { status: "refund_pending" } } },
+      { id: { in: doublePaid.map((p) => p.bookingId) } },
+    ] },
+    select: { status: true, total: true, notes: true, payments: { select: { id: true, status: true, amount: true, createdAt: true } } },
+  });
+  const refundsDue = maybeOwing.filter((b) => splitPayments(b).owed.length > 0 || b.payments.some((p) => p.status === "refund_pending")).length;
+
   // 30 daily buckets (server-local calendar days), oldest first, including empty days.
   const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const days = Array.from({ length: 30 }, (_, i) => { const d = new Date(since); d.setDate(d.getDate() + i); return { date: key(d), revenue: 0, bookings: 0 }; });
@@ -46,6 +59,7 @@ export default async function AdminOverview() {
     ["Active packages", String(activePackages)],
   ];
   const todo: [string, number, string][] = [
+    ["Refunds due", refundsDue, "/admin/bookings"],
     ["Awaiting payment", pendingBookings, "/admin/bookings?status=pending"],
     ["IDs to verify", verifications, "/admin/verifications"],
     ["Open reports", reports, "/admin/reports"],

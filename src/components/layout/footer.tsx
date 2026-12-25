@@ -58,7 +58,7 @@ export async function Footer() {
 
       <div className="border-t border-white/10">
         <div className="container-x flex flex-col gap-1.5 py-3.5 text-xs text-white/55 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {year} {site.name} · {site.address}</p>
+          <p>© {year} {site.name} · {site.office}</p>
           <p className="inline-flex items-center gap-1.5">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="text-xo-teal"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
             Secure payments via Razorpay · UPI, cards, net banking

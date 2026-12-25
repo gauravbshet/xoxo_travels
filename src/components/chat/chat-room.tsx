@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui";
 import { chat as rules } from "@/config/partners";
 import { uploads } from "@/config/profile";
+import { cleanPhoto } from "@/lib/clean-photo";
 import { connectChat, markRead, requestChatImage, sendMessage } from "@/app/(site)/chat/actions";
 
 type Msg = { id: string; senderId: string; kind: "text" | "image" | "system"; body: string | null; imageUrl: string | null; createdAt: string };
@@ -79,10 +80,12 @@ export function ChatRoom({ conversationId, viewerId, otherName, initial, more, c
     if (!(uploads.photo.types as readonly string[]).includes(file.type)) return setErr("Use a JPG, PNG or WebP photo.");
     if (file.size > uploads.photo.maxBytes) return setErr("Photos must be 5 MB or smaller.");
     setBusy(true);
-    const t = await requestChatImage({ conversationId, contentType: file.type, size: file.size });
-    if (!t.ok) { setBusy(false); return setErr(t.message); }
-    const put = await fetch(t.url, { method: t.method, headers: t.headers, body: file }).catch(() => null);
+    const clean = await cleanPhoto(file);
     if (fileRef.current) fileRef.current.value = "";
+    if (!clean) { setBusy(false); return setErr("We couldn’t read that photo. Try another one."); }
+    const t = await requestChatImage({ conversationId, contentType: clean.type, size: clean.size });
+    if (!t.ok) { setBusy(false); return setErr(t.message); }
+    const put = await fetch(t.url, { method: t.method, headers: t.headers, body: clean }).catch(() => null);
     if (!put?.ok) { setBusy(false); return setErr("Photo upload failed. Try again."); }
     await send({ imageKey: t.key });
   };

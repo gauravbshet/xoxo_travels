@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { termsBlock } from "@/lib/terms";
 import { conversationFor, toMessageView, type MessageView } from "@/lib/chat";
 import { limit, overLimit } from "@/lib/rate-limit";
 import { channelFor, connectUrl, publish } from "@/lib/realtime";
@@ -32,6 +33,7 @@ export async function sendMessage(input: unknown): Promise<{ ok: true; message: 
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid message." };
   const a = await access(parsed.data.conversationId);
   if (!a) return { ok: false, message: "You can't send to this chat." };
+  { const t = await termsBlock(a.user.id); if (t) return { ok: false, message: t }; }
   if (a.c.closed) return { ok: false, message: "This chat is closed." };
   const { body, imageKey } = parsed.data;
   if (!body && !imageKey) return { ok: false, message: "Type a message." };
@@ -59,6 +61,7 @@ export async function requestChatImage(input: unknown): Promise<({ ok: true } & 
   if (!parsed.success) return { ok: false, message: "Invalid upload." };
   const a = await access(parsed.data.conversationId);
   if (!a || a.c.closed) return { ok: false, message: "You can't send to this chat." };
+  { const t = await termsBlock(a.user.id); if (t) return { ok: false, message: t }; }
   { const l = await limit("upload", a.user.id); if (l) return { ok: false, message: l }; }
   const { contentType, size } = parsed.data;
   if (!(uploads.photo.types as readonly string[]).includes(contentType)) return { ok: false, message: "Use a JPG, PNG or WebP photo." };
@@ -71,6 +74,7 @@ export async function requestChatImage(input: unknown): Promise<({ ok: true } & 
 export async function connectChat(conversationId: unknown): Promise<{ ok: true; url: string } | { ok: false; message: string }> {
   const a = await access(conversationId);
   if (!a || a.c.closed) return { ok: false, message: "Chat unavailable." };
+  if (await termsBlock(a.user.id)) return { ok: false, message: "Accept the Terms to use chat." };
   try {
     return { ok: true, url: await connectUrl(channelFor(a.c.id), a.user.id, rules.tokenTtl) };
   } catch (e) {

@@ -1,9 +1,11 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui";
 import { uploads } from "@/config/profile";
 import { confirmPhoto, removePhoto } from "@/app/(site)/(clerk)/account/profile/actions";
+import { cleanPhoto } from "@/lib/clean-photo";
 import { uploadFile } from "./upload";
 
 export function PhotoUploader({ initialUrl, name }: { initialUrl: string | null; name: string }) {
@@ -19,7 +21,8 @@ export function PhotoUploader({ initialUrl, name }: { initialUrl: string | null;
     if (!(uploads.photo.types as readonly string[]).includes(file.type)) return setMsg("Use a JPG, PNG or WebP photo.");
     if (file.size > uploads.photo.maxBytes) return setMsg(`The photo must be ${maxMb} MB or smaller.`);
     setBusy(true);
-    const up = await uploadFile("photo", file);
+    const clean = await cleanPhoto(file);
+    const up = clean ? await uploadFile("photo", clean) : { ok: false as const, message: "We couldn’t read that photo. Try another one." };
     const done = up.ok ? await confirmPhoto(up.key) : up;
     setBusy(false);
     if (inputRef.current) inputRef.current.value = "";
@@ -47,7 +50,7 @@ export function PhotoUploader({ initialUrl, name }: { initialUrl: string | null;
           <Button type="button" size="sm" onClick={() => inputRef.current?.click()} disabled={busy}>{busy ? "Uploading..." : url ? "Change photo" : "Add photo"}</Button>
           {url && <Button type="button" size="sm" variant="outline" onClick={onRemove} disabled={busy}>Remove</Button>}
         </div>
-        <p className="mt-1.5 text-xs text-ink-mute">JPG, PNG or WebP, up to {maxMb} MB. A clear photo of your face.</p>
+        <p className="mt-1.5 text-xs text-ink-mute">JPG, PNG or WebP, up to {maxMb} MB. A clear photo of you, not of others or children. <Link href="/policies/terms#profile-photos" className="font-semibold text-sky-700 underline">Photo rules</Link></p>
         {msg && <p role="alert" className="mt-1 text-sm font-semibold text-coral-700">{msg}</p>}
       </div>
     </div>

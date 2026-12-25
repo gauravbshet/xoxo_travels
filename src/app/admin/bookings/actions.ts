@@ -5,14 +5,14 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { assertAdmin } from "@/lib/auth/admin";
 import { TAGS } from "@/lib/cache-tags";
-import { createRefund } from "@/lib/payments/razorpay";
+import { RzpError, refundUpTo } from "@/lib/payments/razorpay";
+import { addBookingNote as addNote } from "@/lib/payments/notes";
 import { keptMarker, splitPayments } from "@/lib/payments/ledger";
-import { lockBooking } from "@/lib/payments/locks";
-import type { Prisma } from "@/generated/prisma/client";
 import { sendEmail } from "@/lib/email/send";
 import { refundShare } from "@/config/booking";
 import { formatINR } from "@/lib/format";
 import { reportError } from "@/lib/monitoring/server";
+import { alertStaff } from "@/lib/email/staff";
 
 const reference = z.string().regex(/^XO-[A-Z0-9]+$/);
 type Result = { ok: true; refunded: number } | { ok: false; message: string };
@@ -21,7 +21,7 @@ function load(ref: string) {
   return db!.booking.findUnique({
     where: { reference: ref },
     select: { id: true, reference: true, status: true, total: true, travelDate: true, groupTripId: true, notes: true, travelerDetails: true,
-      payments: { select: { id: true, razorpayPaymentId: true, amount: true, method: true, status: true, createdAt: true } } },
+      payments: { select: { id: true, razorpayPaymentId: true, amount: true, method: true, status: true, createdAt: true, refundAmount: true } } },
   });
 }
 type Loaded = NonNullable<Awaited<ReturnType<typeof load>>>;
@@ -31,7 +31,8 @@ type Loaded = NonNullable<Awaited<ReturnType<typeof load>>>;
  * - "policy": the cancellation slab for today's date; "full": 100%; "none": 0%.
  * Only the payment that paid for the booking is handled here; any other money
  * held on it is "owed" and returned with refundOwedPayment().
- * The payment is claimed first, so a double click can't refund twice; if Razorpay fails, the claim is undone.
+ * The payment is claimed first, so a double click can't refund twice. If Razorpay's answer is lost, the payment stays "refund pending"
+ * and completeRefund() finishes it by asking Razorpay what it already refunded.
  */
 export async function cancelBooking(input: unknown): Promise<Result> {
   const admin = await assertAdmin();
@@ -49,6 +50,7 @@ export async function cancelBooking(input: unknown): Promise<Result> {
     if (b.groupTripId) updateTag(TAGS.groupTrips);
     return { ok: true, refunded: 0 };
   }
+  if (b.payments.some((p) => p.status === "refund_pending")) return { ok: false, message: "A refund on this booking is waiting for Razorpay. Use \"Complete refund\" on the booking page." };
   const payment = b.status === "confirmed" ? splitPayments(b).kept : null;
   if (!payment) return { ok: false, message: "Nothing to cancel on this booking." };
 
@@ -98,35 +100,61 @@ export async function refundOwedPayment(input: unknown): Promise<Result> {
   return { ok: true, refunded: payment.amount / 100 };
 }
 
-async function sendRefund(b: Loaded, payment: Loaded["payments"][number], amount: number, stamp: string): Promise<{ ok: true; refundId: string } | { ok: false; message: string }> {
-  // Claim the payment so a second click can't refund it again.
-  const claim = await db!.payment.updateMany({ where: { id: payment.id, status: "captured" }, data: { status: "refunded" } });
-  if (claim.count === 0) return { ok: false, message: "This payment is already being refunded." };
-  try {
-    if (payment.method === "mock") {
-      if (process.env.NODE_ENV === "production") throw new Error("Mock payments can't be refunded in production.");
-      return { ok: true, refundId: `mock_rfnd_${Date.now()}` };
-    }
-    if (!payment.razorpayPaymentId) throw new Error("No Razorpay payment id on record.");
-    return { ok: true, refundId: (await createRefund(payment.razorpayPaymentId, amount, { reference: b.reference })).id };
-  } catch (e) {
-    await db!.payment.update({ where: { id: payment.id }, data: { status: "captured" } });
-    const m = e instanceof Error ? e.message : "Refund failed.";
-    await addNote(b.id, `Refund attempt failed ${stamp}: ${m.slice(0, 120)}`);
-    return { ok: false, message: `Refund failed: ${m}. Nothing was refunded; you can try again.` };
-  }
+/** Finishes a refund that was started but not confirmed. Checks Razorpay first, so it can't pay twice. */
+export async function completeRefund(input: unknown): Promise<Result> {
+  const admin = await assertAdmin();
+  const parsed = z.object({ reference, paymentId: z.string().min(1) }).safeParse(input);
+  if (!parsed.success || !db) return { ok: false, message: "Invalid request." };
+  const b = await load(parsed.data.reference);
+  const payment = b?.payments.find((p) => p.id === parsed.data.paymentId && p.status === "refund_pending");
+  if (!b || !payment) return { ok: false, message: "No refund is waiting on that payment." };
+  const amount = payment.refundAmount ?? payment.amount;
+  const stamp = `${new Date().toISOString().slice(0, 10)} by ${admin.email}`;
+  const sent = await sendRefund(b, payment, amount, stamp);
+  if (!sent.ok) return sent;
+  // Confirmed booking: it was a cancellation. Cancelled: it was money owed back, which closes the booking if it was the last.
+  const cancelling = b.status === "confirmed";
+  const closes = cancelling || (b.status === "cancelled" && !splitPayments(b).kept && b.payments.filter((p) => p.id !== payment.id && p.status === "captured").length === 0);
+  await addNote(b.id, `Refunded ${formatINR(amount / 100)} ${stamp}. Refund id ${sent.refundId}.`, closes ? { status: "refunded" } : {});
+  await notify(b, amount, b.status !== "pending");
+  if (b.groupTripId) updateTag(TAGS.groupTrips);
+  return { ok: true, refunded: amount / 100 };
 }
 
-const append = (notes: string | null, line: string) => (notes ? `${notes}\n${line}` : line);
-
-/** Adds a line to the booking notes, and applies `data` if the booking still matches `where`.
- *  Notes are re-read under a row lock: they hold the [kept:] marker, so a stale copy must never overwrite them. */
-function addNote(id: string, line: string, data: Prisma.BookingUpdateManyMutationInput = {}, where: Prisma.BookingWhereInput = {}) {
-  return db!.$transaction(async (tx) => {
-    await lockBooking(tx, id);
-    const cur = await tx.booking.findUnique({ where: { id }, select: { notes: true } });
-    return tx.booking.updateMany({ where: { ...where, id }, data: { ...data, notes: append(cur?.notes ?? null, line) } });
+async function sendRefund(b: Loaded, payment: Loaded["payments"][number], amount: number, stamp: string): Promise<{ ok: true; refundId: string } | { ok: false; message: string }> {
+  // Claim the payment: a second click, or another admin, is turned away. A pending refund can be
+  // retried once it has been quiet for a minute (the claim touches updatedAt).
+  const quiet = new Date(Date.now() - 60_000);
+  const claim = await db!.payment.updateMany({
+    where: { id: payment.id, OR: [{ status: "captured" }, { status: "refund_pending", updatedAt: { lt: quiet } }] },
+    data: { status: "refund_pending", refundAmount: amount },
   });
+  if (claim.count === 0) return { ok: false, message: "A refund on this payment is already in progress. Wait a minute, then check the booking again." };
+  try {
+    let refundId: string;
+    if (payment.method === "mock") {
+      if (process.env.NODE_ENV === "production") throw new RzpError("Mock payments can't be refunded in production.", 400);
+      refundId = `mock_rfnd_${Date.now()}`;
+    } else {
+      if (!payment.razorpayPaymentId) throw new RzpError("No Razorpay payment id on record.", 400);
+      refundId = (await refundUpTo(payment.razorpayPaymentId, amount, { reference: b.reference })).id;
+    }
+    await db!.payment.update({ where: { id: payment.id }, data: { status: "refunded", refundId } });
+    return { ok: true, refundId };
+  } catch (e) {
+    const m = e instanceof Error ? e.message : "Refund failed.";
+    if (e instanceof RzpError && e.status >= 400 && e.status < 500) {
+      // Razorpay said no, so no money moved: undo the claim.
+      await db!.payment.update({ where: { id: payment.id }, data: { status: "captured", refundAmount: null } });
+      await addNote(b.id, `Refund attempt failed ${stamp}: ${m.slice(0, 120)}`);
+      return { ok: false, message: `Refund failed: ${m}. Nothing was refunded; you can try again.` };
+    }
+    // No answer (timeout, network, server error): the refund may or may not exist. Keep it pending; it is never sent blind again.
+    await addNote(b.id, `Refund of ${formatINR(amount / 100)} not confirmed by Razorpay ${stamp}: ${m.slice(0, 120)}`);
+    void reportError(e, { tags: { area: "payments", action: "refund-unconfirmed" }, extra: { reference: b.reference } });
+    await alertStaff(`Refund not confirmed on ${b.reference}`, `A refund of ${formatINR(amount / 100)} was sent but Razorpay didn't confirm it. Open the booking and press "Complete refund".`, b.reference);
+    return { ok: false, message: "Razorpay didn't confirm the refund. It is marked pending. After a minute, open the booking and press \"Complete refund\": it checks Razorpay first, so it can't pay twice." };
+  }
 }
 
 async function notify(b: { reference: string; travelerDetails: unknown }, amountPaise: number, cancelled: boolean) {

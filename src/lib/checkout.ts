@@ -3,7 +3,7 @@ import { withDatabaseFallback } from "@/lib/db";
 import { OFFERS, PACKAGES, TRIPS } from "../../prisma/seed-data";
 import { toGroupTrip, toOffer, toPackage } from "@/lib/data/mappers";
 import { appliesToLabel, type Offer } from "@/lib/data/offers";
-import { booking } from "@/config/booking";
+import { booking, priceFor } from "@/config/booking";
 import { formatINR } from "@/lib/format";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { GroupTrip, Package, Region } from "@/lib/types";
@@ -79,7 +79,8 @@ export async function takenSeats(client: BookingReader, groupTripId: string, exc
 
 const destSelect = { destination: { select: { slug: true, name: true, region: true } } } as const;
 
-export async function resolveItem(ref: CheckoutRef, now = new Date()): Promise<ResolveResult> {
+/** `holder`: a pending booking whose own seat hold shouldn't count against it (re-checking it before payment). */
+export async function resolveItem(ref: CheckoutRef, now = new Date(), holder?: string): Promise<ResolveResult> {
   const earliest = earliestBookableDate(now);
 
   if (ref.kind === "package") {
@@ -111,7 +112,7 @@ export async function resolveItem(ref: CheckoutRef, now = new Date()): Promise<R
     async (client) => {
       const row = await client.groupTrip.findFirst({ where: { slug: ref.slug, active: true }, include: destSelect });
       if (!row) return null;
-      const taken = await takenSeats(client, row.id, undefined, now);
+      const taken = await takenSeats(client, row.id, holder, now);
       return { trip: toGroupTrip({ ...row, seatsBooked: taken }), id: row.id };
     },
     () => { const t = TRIPS.find((x) => x.slug === ref.slug); return t ? { trip: t, id: null } : null; },
@@ -180,4 +181,33 @@ export async function checkCoupon(rawCode: string, item: CheckoutItem, now = new
   }
   discount = Math.max(0, Math.min(discount, subtotal));
   return { ok: true, code, title: offer.title, discount, offerId: found.id };
+}
+
+/** The checkout choice a pending booking was made from, so it can be checked again before payment. */
+export function refFromBooking(b: { travelers: number; travelDate: Date | null; package: { slug: string } | null; groupTrip: { slug: string } | null }): CheckoutRef | null {
+  if (b.package && b.travelDate) return { kind: "package", slug: b.package.slug, date: b.travelDate.toISOString().slice(0, 10), travelers: b.travelers };
+  if (b.groupTrip) return { kind: "trip", slug: b.groupTrip.slug, travelers: b.travelers };
+  return null;
+}
+
+/**
+ * Re-checks an unpaid booking against today's catalogue: still on sale, still outside the notice period,
+ * coupon still valid, and the same price. Returns why it can't be paid, or null if it's fine.
+ * Without this, someone could book, wait weeks, and pay an old price the day before departure.
+ */
+export async function staleBookingProblem(b: Parameters<typeof refFromBooking>[0] & { id: string; total: number; travelerDetails: unknown }, now = new Date()): Promise<string | null> {
+  const again = "Go back to the trip and book again to pay the current price.";
+  const ref = refFromBooking(b);
+  if (!ref) return "This booking can no longer be paid. " + again;
+  const res = await resolveItem(ref, now, b.id);
+  if (!res.ok) return `This booking can no longer be paid: ${res.message}`;
+  const code = (b.travelerDetails as { coupon?: string | null } | null)?.coupon;
+  let discount = 0;
+  if (code) {
+    const c = await checkCoupon(code, res.item, now);
+    if (!c.ok) return `The coupon ${code} on this booking no longer applies (${c.message}) ${again}`;
+    discount = c.discount;
+  }
+  const total = priceFor(res.item.perPerson, b.travelers, discount, res.item.region === "international").total * 100;
+  return total === b.total ? null : `The price changed since you booked (now ${formatINR(total / 100)}). ${again}`;
 }

@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { EmptyState, Skeleton } from "@/components/ui";
 import { ChatRoom } from "@/components/chat/chat-room";
 import { Avatar, PersonLine } from "@/components/partners/person";
 import { SafetyMenu } from "@/components/partners/partner-buttons";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { acceptPath } from "@/config/terms";
+import { termsState } from "@/lib/terms";
 import { conversationFor, recentMessages } from "@/lib/chat";
 
 export const metadata: Metadata = { title: "Chat", robots: { index: false } };
@@ -20,6 +23,7 @@ export default function ChatPage({ params }: PageProps<"/chat/[id]">) {
 
 async function Room({ params }: { params: PageProps<"/chat/[id]">["params"] }) {
   const [{ id }, user] = await Promise.all([params, getCurrentUser()]);
+  if (user && (await termsState(user.id)) !== "ok") redirect(acceptPath(`/chat/${id}`));
   const c = user ? await conversationFor(user.id, id) : null;
   if (!user || !c) return <EmptyState title="Chat not found" blurb="It may have closed, or the link is wrong." action={{ label: "All messages", href: "/chat" }} />;
   const { messages, more } = await recentMessages(c.id);

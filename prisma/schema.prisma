@@ -171,6 +171,7 @@ model User {
   reportsGot    Report[] @relation("reported")
   verifications Verification[]
   participants  Participant[]
+  termsAcceptances TermsAcceptance[]
 }
 
 enum Gender {
@@ -247,7 +248,11 @@ model Booking {
   subtotal      Int
   discount      Int      @default(0)
   tax           Int      @default(0)
+  /// TCS collected (section 206C(1G)), overseas trips only. Included in total.
+  tcs           Int      @default(0)
   total         Int
+  /// Lead traveller's PAN, required for every booking (TCS reporting).
+  pan           String?  @db.VarChar(10)
   offer         Offer?   @relation(fields: [offerId], references: [id])
   offerId       String?
   status        BookingStatus @default(pending)
@@ -283,6 +288,8 @@ enum PaymentStatus {
   authorized
   captured
   failed
+  /// Refund started, Razorpay hasn't confirmed. Retry checks Razorpay first.
+  refund_pending
   refunded
 }
 
@@ -297,6 +304,9 @@ model Payment {
   currency          String   @default("INR")
   status            PaymentStatus @default(created)
   method            String?
+  /// Paise we intend to refund, and Razorpay's refund id once it exists.
+  refundAmount      Int?
+  refundId          String?
   rawWebhook        Json?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
@@ -466,4 +476,15 @@ model CommunityPhoto {
 model InvoiceCounter {
   fy   String @id
   last Int    @default(0)
+}
+
+/// One row per user per Terms version they accepted. Kept as history, so we can show what was agreed and when.
+model TermsAcceptance {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version    String
+  acceptedAt DateTime @default(now())
+
+  @@unique([userId, version])
 }

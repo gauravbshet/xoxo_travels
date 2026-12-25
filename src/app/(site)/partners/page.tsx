@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Check, CircleAlert, Compass, SearchX } from "lucide-react";
@@ -14,6 +15,8 @@ import { PartnerCard } from "@/components/partners/partner-card";
 import type { TripInitial } from "@/components/partners/trip-form";
 import { clerkEnabled } from "@/lib/auth/config";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { acceptPath } from "@/config/terms";
+import { termsState } from "@/lib/terms";
 import { db } from "@/lib/db";
 import { findMatches, hubCounts, myTrips, partnerStatus } from "@/lib/partners";
 import { partners as rules } from "@/config/partners";
@@ -49,6 +52,8 @@ async function Content({ searchParams }: { searchParams: PageProps<"/partners">[
   const [sp, user] = await Promise.all([searchParams, getCurrentUser()]);
   if (!db) return <Notice title="Find a Partner is offline" blurb="The database isn't connected, so trips and travellers can't load. Try again in a minute." />;
   if (!user) return <Notice title="Sign in to find a travel partner" blurb="Your trips, matches and chats are private to your account." action={{ label: "Sign in", href: "/sign-in?redirect_url=/partners" }} />;
+  // shortcut: comes back to /partners without its filters, fine for a one-time step.
+  if ((await termsState(user.id)) !== "ok") redirect(acceptPath("/partners"));
 
   const today = new Date().toISOString().slice(0, 10);
   const [status, counts, destinationRows] = await Promise.all([

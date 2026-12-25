@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageHeader, Skeleton } from "@/components/ui";
 import { PagePlaceholder } from "@/components/layout/page-placeholder";
 import { Avatar } from "@/components/partners/person";
 import { clerkEnabled } from "@/lib/auth/config";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { acceptPath } from "@/config/terms";
+import { termsState } from "@/lib/terms";
 import { conversationsFor } from "@/lib/chat";
 import { formatDate } from "@/lib/format";
 
@@ -24,6 +27,7 @@ export default function ChatListPage() {
 async function List() {
   const user = await getCurrentUser();
   if (!user) return <p className="text-ink-soft">Sign in to see your messages.</p>;
+  if ((await termsState(user.id)) !== "ok") redirect(acceptPath("/chat"));
   const rows = await conversationsFor(user.id);
   if (rows.length === 0) {
     return (

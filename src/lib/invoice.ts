@@ -15,7 +15,7 @@ export async function ensureInvoiceNumber(bookingId: string): Promise<string | n
   if (!db) return null;
   return db.$transaction(async (tx) => {
     await lockBooking(tx, bookingId);
-    const b = await tx.booking.findUnique({ where: { id: bookingId }, select: { invoiceNumber: true, status: true, payments: { where: { status: { in: ["captured", "refunded"] } }, select: { id: true }, take: 1 } } });
+    const b = await tx.booking.findUnique({ where: { id: bookingId }, select: { invoiceNumber: true, status: true, payments: { where: { status: { in: ["captured", "refund_pending", "refunded"] } }, select: { id: true }, take: 1 } } });
     if (!b) return null;
     if (b.invoiceNumber) return b.invoiceNumber;
     // Only a booking a payment confirmed gets a tax invoice. Ones cancelled or refunded

@@ -22,7 +22,7 @@ function MockBox({ total, busy, onPay, onFail, className }: { total: number; bus
 
 /* Shown after checkout saves the booking. Success goes to the confirmation page. */
 export function PayPanel({ reference, total, summary, isTrip, backHref }: { reference: string; total: number; summary: string; isTrip: boolean; backHref: string }) {
-  const { pay, runMock, busy, error, mock } = usePayment(reference);
+  const { pay, runMock, busy, error, mock, checking } = usePayment(reference);
   return (
     <div className="mx-auto max-w-xl rounded-xl border border-line/70 bg-paper p-6 text-center shadow-card sm:p-8">
       <Badge tone="yellow">Awaiting payment</Badge>
@@ -34,9 +34,10 @@ export function PayPanel({ reference, total, summary, isTrip, backHref }: { refe
 
       {mock
         ? <MockBox className="mt-6" total={total} busy={busy} onPay={() => runMock("success")} onFail={() => runMock("fail")} />
-        : <Button size="lg" className="mt-6 w-full" onClick={pay} disabled={busy}>{busy ? "Opening payment..." : `Pay ${formatINR(total)}`}</Button>}
+        : <Button size="lg" className="mt-6 w-full" onClick={pay} disabled={busy || checking}>{busy ? "Opening payment..." : `Pay ${formatINR(total)}`}</Button>}
 
       {error && <p role="alert" className="mt-3 text-sm font-semibold text-coral-700">{error}</p>}
+      {checking && <Button href="/account/bookings" className="mt-3 w-full">Go to My bookings ({reference})</Button>}
       <Button href={backHref} variant="outline" className="mt-3 w-full">Back to the trip</Button>
       <p className="mt-3 text-xs text-ink-mute">Payments are processed securely by Razorpay. You can also pay later from My bookings.</p>
     </div>
@@ -45,12 +46,12 @@ export function PayPanel({ reference, total, summary, isTrip, backHref }: { refe
 
 /* Compact version for the bookings list. */
 export function PayNowButton({ reference, total }: { reference: string; total: number }) {
-  const { pay, runMock, busy, error, mock } = usePayment(reference);
+  const { pay, runMock, busy, error, mock, checking } = usePayment(reference);
   return (
     <div className="w-full sm:w-auto">
       {mock
         ? <MockBox total={total} busy={busy} onPay={() => runMock("success")} onFail={() => runMock("fail")} />
-        : <Button size="sm" onClick={pay} disabled={busy} className="w-full sm:w-auto">{busy ? "Opening..." : `Pay ${formatINR(total)}`}</Button>}
+        : <Button size="sm" onClick={pay} disabled={busy || checking} className="w-full sm:w-auto">{busy ? "Opening..." : `Pay ${formatINR(total)}`}</Button>}
       {error && <p role="alert" className="mt-2 text-sm font-semibold text-coral-700">{error}</p>}
     </div>
   );

@@ -60,7 +60,7 @@ export default async function GroupTripPage({ params }: PageProps<"/group-trips/
     },
   ];
 
-  const boxProps = { slug: trip.slug, price: trip.price, seatsLeft: trip.seatsLeft, seatsTotal: trip.seatsTotal, closed: bookingClosed };
+  const boxProps = { overseas: trip.region === "international", slug: trip.slug, price: trip.price, seatsLeft: trip.seatsLeft, seatsTotal: trip.seatsTotal, closed: bookingClosed };
 
   return (
     <>

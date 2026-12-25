@@ -20,7 +20,9 @@ function useMinDate() {
 /* Rendered twice on the page (inline on mobile, sticky aside on desktop; only
    one is ever displayed). useId keeps element ids unique; only the `anchor`
    copy carries id="book", the mobile bar's jump target. */
-export function BookingBox({ slug, price, listPrice, nights, days, className, anchor }: {
+export function BookingBox({ slug, price, listPrice, nights, days, className, anchor, overseas = false }: {
+  /** International package: TCS is added. */
+  overseas?: boolean;
   slug: string; price: number; listPrice: number | null; nights: number; days: number; className?: string; anchor?: boolean;
 }) {
   const uid = React.useId();
@@ -30,7 +32,7 @@ export function BookingBox({ slug, price, listPrice, nights, days, className, an
   const [date, setDate] = React.useState("");
   const [pax, setPax] = React.useState(2);
   const [error, setError] = React.useState("");
-  const p = priceFor(price, pax);
+  const p = priceFor(price, pax, 0, overseas);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,7 +50,7 @@ export function BookingBox({ slug, price, listPrice, nights, days, className, an
         <span className="tabular font-display text-3xl font-extrabold text-ink">{formatINR(price)}</span>
         {listPrice && <span className="tabular text-sm text-ink-mute line-through">{formatINR(listPrice)}</span>}
       </p>
-      <p className="text-sm text-ink-soft">{nights} nights, {days} days · plus GST</p>
+      <p className="text-sm text-ink-soft">{nights} nights, {days} days · plus GST{overseas ? " and 2% TCS" : ""}</p>
 
       <div className="mt-5 space-y-4">
         <div>
@@ -74,6 +76,7 @@ export function BookingBox({ slug, price, listPrice, nights, days, className, an
       <dl className="mt-5 space-y-1.5 border-t border-line/70 pt-4 text-sm">
         <div className="flex justify-between"><dt className="text-ink-soft">{formatINR(price)} × {pax}</dt><dd className="tabular">{formatINR(p.subtotal)}</dd></div>
         <div className="flex justify-between"><dt className="text-ink-soft">{booking.gstLabel}</dt><dd className="tabular">{formatINR(p.gst)}</dd></div>
+        {p.tcs > 0 && <div className="flex justify-between"><dt className="text-ink-soft">{booking.tcsLabel}</dt><dd className="tabular">{formatINR(p.tcs)}</dd></div>}
         <div className="flex justify-between pt-1.5 text-base font-bold"><dt>Total</dt><dd className="tabular">{formatINR(p.total)}</dd></div>
       </dl>
 

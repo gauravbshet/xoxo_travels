@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui";
 import { moderateReview } from "@/app/admin/reviews/actions";
-import { setDiscoverableAdmin } from "@/app/admin/customers/actions";
+import { removePhotoAdmin, setDiscoverableAdmin } from "@/app/admin/customers/actions";
 
 function useRun() {
   const router = useRouter();
@@ -39,6 +39,19 @@ export function VisibilityButton({ userId, discoverable }: { userId: string; dis
       <Button size="sm" variant="outline" className={discoverable ? "text-coral-700" : ""} disabled={pending}
         onClick={() => run(() => setDiscoverableAdmin({ userId, on: !discoverable }))}>
         {discoverable ? "Hide from Find a Partner" : "Allow in Find a Partner"}
+      </Button>
+      {msg && <p role="alert" className="mt-1 text-sm font-semibold text-coral-700">{msg}</p>}
+    </div>
+  );
+}
+
+export function RemovePhotoButton({ userId }: { userId: string }) {
+  const { pending, msg, run } = useRun();
+  return (
+    <div>
+      <Button size="sm" variant="outline" className="text-coral-700" disabled={pending}
+        onClick={() => { if (window.confirm("Delete this profile photo permanently? This can't be undone.")) run(() => removePhotoAdmin(userId)); }}>
+        Remove photo
       </Button>
       {msg && <p role="alert" className="mt-1 text-sm font-semibold text-coral-700">{msg}</p>}
     </div>

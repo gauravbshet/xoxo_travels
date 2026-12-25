@@ -1,5 +1,6 @@
 import "server-only";
 import { revalidateTag } from "next/cache";
+import { after } from "next/server";
 import { TAGS } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 import { takenSeats } from "@/lib/checkout";
@@ -9,6 +10,7 @@ import { lockBooking, lockGroupTrip } from "@/lib/payments/locks";
 import { splitPayments } from "@/lib/payments/ledger";
 import type { Prisma } from "@/generated/prisma/client";
 import { reportError } from "@/lib/monitoring/server";
+import { alertStaff } from "@/lib/email/staff";
 
 export type ConfirmResult =
   | { status: "confirmed" | "already-confirmed"; reference: string }
@@ -65,7 +67,7 @@ export async function markPaid(input: {
       return { status: "amount-mismatch" as const };
     }
     // A webhook retry must never turn a refunded payment back into a captured one.
-    if (payment.status === "refunded") return { status: "already-refunded" as const };
+    if (payment.status === "refunded" || payment.status === "refund_pending") return { status: "already-refunded" as const };
     if (payment.status === "captured" && b.status === "confirmed") {
       const extra = splitPayments(b).owed.some((p) => p.id === payment.id);
       return { status: extra ? ("duplicate-payment" as const) : ("already-confirmed" as const), reference: b.reference };
@@ -83,7 +85,10 @@ export async function markPaid(input: {
     const firstCapture = payment.status !== "captured";
     const flag = async (message: string) => {
       await tx.payment.update({ where: { id: payment.id }, data: capture });
-      if (firstCapture) void reportError(new Error(message), { tags: { area: "payments", action: "refund-due" }, extra: { orderId: input.orderId, amount: payment.amount } });
+      if (firstCapture) {
+        void reportError(new Error(message), { tags: { area: "payments", action: "refund-due" }, extra: { orderId: input.orderId, amount: payment.amount } });
+        after(() => alertStaff(`Refund due on ${b.reference}`, message, b.reference));
+      }
     };
 
     // Paid for a booking that is no longer pending (cancelled meanwhile): keep the money record, flag it.
@@ -112,6 +117,7 @@ export async function markPaid(input: {
         await tx.payment.update({ where: { id: payment.id }, data: capture });
         await tx.booking.update({ where: { id: b.id }, data: { status: "cancelled", notes: "Paid after the seat hold expired and the seats were taken. Full refund due." } });
         void reportError(new Error(`${b.reference} paid but seats are gone; refund due`), { tags: { area: "payments", action: "refund-due" } });
+        after(() => alertStaff(`Refund due on ${b.reference}`, `${b.reference} was paid after its seat hold expired and the seats were taken. Full refund due.`, b.reference));
         return { status: "seats-gone" as const, reference: b.reference };
       }
     }
@@ -134,7 +140,8 @@ export async function markPaid(input: {
   if (bookingId && (result.status === "confirmed" || result.status === "already-confirmed")) {
     // GST invoice number first, so the confirmation email can link to the invoice.
     await ensureInvoiceNumber(bookingId).catch((e) => reportError(e, { tags: { area: "invoice" }, extra: { bookingId } }));
-    await sendBookingConfirmation(bookingId);
+    // After the response, so a slow email service never delays the customer's confirmation.
+    after(() => sendBookingConfirmation(bookingId!).catch((e) => reportError(e, { tags: { area: "email", kind: "booking-confirmation" }, extra: { bookingId } })));
   }
   return result;
 }
@@ -143,7 +150,7 @@ export async function markPaid(input: {
 export async function markFailed(orderId: string, raw?: Prisma.InputJsonValue) {
   if (!db) throw new Error("Payments need DATABASE_URL.");
   await db.payment.updateMany({
-    where: { razorpayOrderId: orderId, status: { notIn: ["captured", "refunded"] } },
+    where: { razorpayOrderId: orderId, status: { notIn: ["captured", "refund_pending", "refunded"] } },
     data: { status: "failed", ...(raw !== undefined && { rawWebhook: raw }) },
   });
 }

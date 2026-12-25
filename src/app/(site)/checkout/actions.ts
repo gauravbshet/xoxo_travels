@@ -4,8 +4,9 @@ import { randomInt } from "node:crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { termsBlock } from "@/lib/terms";
 import { checkCoupon, parseRef, resolveItem, takenSeats } from "@/lib/checkout";
-import { booking, priceFor } from "@/config/booking";
+import { PAN_RE, booking, priceFor } from "@/config/booking";
 import { limit } from "@/lib/rate-limit";
 
 /* Every action re-reads price, seats and coupon on the server. Nothing the
@@ -46,6 +47,7 @@ const person = z.object({
 const bookingSchema = z.object({
   ref: refSchema,
   phone: z.string().trim().regex(/^\+?[0-9][0-9\s-]{7,16}$/, "Enter a valid phone number."),
+  pan: z.string().trim().toUpperCase().regex(PAN_RE, "Enter the lead traveler's PAN, like ABCDE1234F."),
   travelers: z.array(person).min(1).max(booking.maxTravelers),
   coupon: z.string().max(40).optional(),
   // Optional extras. Missing or false means "not required".
@@ -54,7 +56,7 @@ const bookingSchema = z.object({
 
 export type BookingState =
   | { ok: true; reference: string; total: number }
-  | { ok: false; message: string };
+  | { ok: false; message: string; /** The user must accept the Terms first. */ terms?: true };
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I
 const makeReference = () => `XO-${Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("")}`;
@@ -74,6 +76,7 @@ export async function createBooking(input: unknown): Promise<BookingState> {
   }
   const user = await getCurrentUser();
   if (!user) return { ok: false, message: "Sign in to continue." };
+  { const t = await termsBlock(user.id); if (t) return { ok: false, message: t, terms: true }; }
   { const l = await limit("checkout", user.id); if (l) return { ok: false, message: l }; }
 
   const ref = toRef(data.ref);
@@ -95,7 +98,7 @@ export async function createBooking(input: unknown): Promise<BookingState> {
     discount = c.discount; offerId = c.offerId; couponCode = c.code;
   }
 
-  const price = priceFor(item.perPerson, item.travelers, discount);
+  const price = priceFor(item.perPerson, item.travelers, discount, item.region === "international");
   const paise = (n: number) => n * 100;
   const travelerDetails = {
     contact: { name: data.travelers[0].name, email: user.email, phone: data.phone },
@@ -127,7 +130,8 @@ export async function createBooking(input: unknown): Promise<BookingState> {
 
       const fields = {
         travelers: item.travelers,
-        subtotal: paise(price.subtotal), discount: paise(price.discount), tax: paise(price.gst), total: paise(price.total),
+        subtotal: paise(price.subtotal), discount: paise(price.discount), tax: paise(price.gst), tcs: paise(price.tcs), total: paise(price.total),
+        pan: data.pan,
         offerId, travelerDetails,
       };
       if (existing) {

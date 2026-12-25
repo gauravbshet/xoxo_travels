@@ -137,7 +137,7 @@ export default async function PackagePage({ params }: PageProps<"/holidays/[slug
 
             {/* Mobile and tablet: the booking form sits here, after the overview */}
             <div className="mt-8 lg:hidden">
-              <BookingBox anchor slug={pkg.slug} price={pkg.price} listPrice={pkg.listPrice} nights={pkg.nights} days={pkg.days} />
+              <BookingBox anchor overseas={pkg.region === "international"} slug={pkg.slug} price={pkg.price} listPrice={pkg.listPrice} nights={pkg.nights} days={pkg.days} />
             </div>
 
             <Section id="itinerary" title="Day-by-day itinerary">
@@ -218,7 +218,7 @@ export default async function PackagePage({ params }: PageProps<"/holidays/[slug
           {/* Desktop: booking box stays in view */}
           <aside className="hidden lg:block">
             <div className="sticky top-24">
-              <BookingBox slug={pkg.slug} price={pkg.price} listPrice={pkg.listPrice} nights={pkg.nights} days={pkg.days} />
+              <BookingBox overseas={pkg.region === "international"} slug={pkg.slug} price={pkg.price} listPrice={pkg.listPrice} nights={pkg.nights} days={pkg.days} />
               <p className="mt-4 flex items-center justify-center gap-2 text-sm text-ink-soft">
                 <Tick className="text-leaf-600" /> Secure payment via Razorpay
               </p>

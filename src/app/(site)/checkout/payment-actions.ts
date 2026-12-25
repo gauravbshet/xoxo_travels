@@ -4,10 +4,11 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { takenSeats } from "@/lib/checkout";
-import { createOrder, paymentMode, publicKeyId, verifyPaymentSignature } from "@/lib/payments/razorpay";
+import { staleBookingProblem, takenSeats } from "@/lib/checkout";
+import { capturedPayment, createOrder, paymentMode, publicKeyId, verifyPaymentSignature } from "@/lib/payments/razorpay";
 import { markFailed, markPaid, type ConfirmResult } from "@/lib/payments/confirm";
 import { limit } from "@/lib/rate-limit";
+import { termsBlock } from "@/lib/terms";
 
 export type StartPaymentResult =
   | {
@@ -20,9 +21,9 @@ export type StartPaymentResult =
       description: string;
       prefill: { name: string; email: string; contact: string };
     }
-  | { ok: false; message: string };
+  | { ok: false; message: string; /** The user must accept the Terms first. */ terms?: true };
 
-export type PaymentOutcome = { ok: true; reference: string } | { ok: false; message: string };
+export type PaymentOutcome = { ok: true; reference: string } | { ok: false; message: string; /** Not settled yet: the traveler should wait, not pay again. */ pending?: true };
 
 class PaymentStop extends Error {}
 
@@ -33,10 +34,21 @@ export async function startPayment(reference: unknown): Promise<StartPaymentResu
   if (!db) return { ok: false, message: "Connect DATABASE_URL to take payments." };
   const user = await getCurrentUser();
   if (!user) return { ok: false, message: "Sign in to pay." };
+  { const t = await termsBlock(user.id); if (t) return { ok: false, message: t, terms: true }; }
   { const l = await limit("payment", user.id); if (l) return { ok: false, message: l }; }
 
   const mode = paymentMode(); // throws in production without keys
   const now = new Date();
+
+  // Price, sale status, notice period and coupon may have changed since this booking was saved.
+  const snap = await db.booking.findUnique({
+    where: { reference: ref.data },
+    select: { id: true, userId: true, status: true, travelers: true, travelDate: true, total: true, travelerDetails: true, package: { select: { slug: true } }, groupTrip: { select: { slug: true } } },
+  });
+  if (snap && snap.userId === user.id && snap.status === "pending") {
+    const problem = await staleBookingProblem(snap, now);
+    if (problem) return { ok: false, message: problem };
+  }
 
   let bk;
   try {
@@ -114,7 +126,20 @@ export async function verifyPayment(input: unknown): Promise<PaymentOutcome> {
     console.error(`[payments] bad signature for ${orderId}`);
     return { ok: false, message: "We couldn't verify this payment. If money left your account, contact support." };
   }
-  return outcome(await markPaid({ orderId, paymentId, signature }));
+  // The popup's success alone isn't proof the money is ours: ask Razorpay, and capture it if the bank only authorized it.
+  let paid;
+  try {
+    paid = await capturedPayment(paymentId);
+  } catch (e) {
+    console.error("[payments] couldn't check payment", paymentId, e instanceof Error ? e.message : e);
+    return { ok: false, pending: true, message: "We couldn't confirm your payment just yet. Don't pay again: we'll confirm your booking automatically once it clears." };
+  }
+  if (!paid) return { ok: false, pending: true, message: "Your bank hasn't completed this payment yet. Don't pay again: your booking will be confirmed automatically if it goes through." };
+  if (paid.order_id !== orderId) {
+    console.error(`[payments] payment ${paymentId} belongs to order ${paid.order_id}, not ${orderId}`);
+    return { ok: false, message: "We couldn't match this payment. If money left your account, contact support with your booking reference." };
+  }
+  return outcome(await markPaid({ orderId, paymentId, signature, method: paid.method ?? null, amount: paid.amount }));
 }
 
 /** Popup reported a failed attempt. The booking stays pending so the traveler can retry. */

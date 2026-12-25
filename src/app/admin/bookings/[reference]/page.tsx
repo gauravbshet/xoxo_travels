@@ -20,8 +20,8 @@ export default async function AdminBooking({ params }: PageProps<"/admin/booking
   const { reference } = await params;
   const row = await db!.booking.findUnique({
     where: { reference },
-    select: { id: true, status: true, total: true, travelDate: true, notes: true, confirmationEmailAt: true, visaAssistance: true, esimRequired: true, flightAssistance: true, user: { select: { email: true, phone: true, profile: { select: { displayName: true } } } },
-      payments: { orderBy: { createdAt: "desc" }, select: { id: true, razorpayOrderId: true, razorpayPaymentId: true, amount: true, status: true, method: true, createdAt: true } } },
+    select: { id: true, status: true, total: true, tcs: true, pan: true, travelDate: true, notes: true, confirmationEmailAt: true, visaAssistance: true, esimRequired: true, flightAssistance: true, user: { select: { email: true, phone: true, profile: { select: { displayName: true } } } },
+      payments: { orderBy: { createdAt: "desc" }, select: { id: true, razorpayOrderId: true, razorpayPaymentId: true, amount: true, status: true, method: true, createdAt: true, refundAmount: true } } },
   });
   if (!row) notFound();
   const b = (await getBookingById(row.id))!;
@@ -36,6 +36,13 @@ export default async function AdminBooking({ params }: PageProps<"/admin/booking
       <AdminHeader title={b.reference} blurb={`Created ${formatDate(b.createdAt)}`} action={<BookingStatus status={b.status} />} />
 
       {row.notes && <Panel className="mb-6 whitespace-pre-line bg-cream-deep p-4 text-sm text-ink">{row.notes}</Panel>}
+
+      {row.payments.some((p) => p.status === "refund_pending") && (
+        <Panel className="mb-6 p-5">
+          <h2 className="mb-3 text-lg">Refund waiting for Razorpay</h2>
+          <OwedRefunds pending reference={b.reference} payments={row.payments.filter((p) => p.status === "refund_pending").map((p) => ({ id: p.id, order: p.razorpayOrderId, amount: (p.refundAmount ?? p.amount) / 100 }))} />
+        </Panel>
+      )}
 
       {owed.length > 0 && (
         <Panel className="mb-6 p-5">
@@ -68,6 +75,7 @@ export default async function AdminBooking({ params }: PageProps<"/admin/booking
             <Row k="Account">{row.user.profile?.displayName ?? "—"} · {row.user.email}</Row>
             <Row k="Lead traveler">{b.contact.name || "—"}</Row>
             <Row k="Contact">{b.contact.email || "—"} · {b.contact.phone || "—"}</Row>
+            <Row k="PAN">{row.pan ?? "—"}{row.tcs > 0 ? ` · TCS ${formatINR(row.tcs / 100)}` : ""}</Row>
             <Row k="Email sent">{row.confirmationEmailAt ? formatDate(row.confirmationEmailAt.toISOString()) : "Not yet"}</Row>
           </dl>
           {b.people.length > 0 && (

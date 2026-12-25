@@ -7,6 +7,7 @@ import { hit, ipFrom, waitText } from "@/lib/rate-limit-core";
 const isProtected = createRouteMatcher([
   "/account(.*)",
   "/checkout(.*)",
+  "/accept-terms(.*)",
   "/partners(.*)",
   "/chat(.*)",
   "/admin(.*)",

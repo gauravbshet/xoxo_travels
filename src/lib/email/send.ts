@@ -27,6 +27,7 @@ export async function sendEmail(email: Email): Promise<{ id: string | null; mode
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from, to: [email.to], subject: email.subject, html: email.html, text: email.text }),
     cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`Resend failed (${res.status}): ${(await res.text().catch(() => "")).slice(0, 200)}`);
   const json = (await res.json()) as { id?: string };

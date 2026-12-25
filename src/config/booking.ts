@@ -4,6 +4,9 @@ export const booking = {
   /** GST on tour packages, added on top of the listed price. */
   gstRate: 0.05,
   gstLabel: "GST (5%)",
+  /** TCS under section 206C(1G) on overseas tour packages: flat 2%, on the full amount including GST. Domestic trips: none. */
+  tcsRate: 0.02,
+  tcsLabel: "TCS (2%, overseas tour)",
   /** Full payment at booking. Deposit support can be added later. */
   paymentMode: "full" as "full" | "deposit",
   maxTravelers: 12,
@@ -26,12 +29,19 @@ export const booking = {
 } as const;
 
 /** Price breakdown in whole rupees. */
-export function priceFor(perPerson: number, travelers: number, discount = 0) {
+/** `overseas`: an international trip, which also carries TCS. */
+export function priceFor(perPerson: number, travelers: number, discount = 0, overseas = false) {
   const subtotal = perPerson * travelers;
   const taxable = Math.max(0, subtotal - discount);
   const gst = Math.round(taxable * booking.gstRate);
-  return { subtotal, discount, gst, total: taxable + gst };
+  const tcs = overseas ? Math.round((taxable + gst) * booking.tcsRate) : 0;
+  return { subtotal, discount, gst, tcs, total: taxable + gst + tcs };
 }
+
+/** Indian PAN: 5 letters, 4 digits, 1 letter. */
+export const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+/** Shown everywhere except admin screens and the traveller's own invoice. */
+export const maskPan = (pan: string) => `${pan.slice(0, 5)}****${pan.slice(9)}`;
 
 /** Refund share (0–1) for cancelling `daysBefore` days before departure, from the slabs above. */
 export function refundShare(daysBefore: number) {

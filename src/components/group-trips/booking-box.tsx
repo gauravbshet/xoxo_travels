@@ -12,12 +12,12 @@ type Props = { slug: string; price: number; seatsLeft: number; seatsTotal: numbe
 
 /* Group-trip booking box. The date is fixed (the departure), so only the
    traveler count is chosen. Sold out shows the waitlist; closed shows a note. */
-export function GroupBookingBox({ slug, price, seatsLeft, seatsTotal, closed, className, anchor }: Props) {
+export function GroupBookingBox({ slug, price, seatsLeft, seatsTotal, closed, className, anchor, overseas = false }: Props & { overseas?: boolean }) {
   const uid = React.useId();
   const router = useRouter();
   const maxPax = Math.max(1, Math.min(seatsLeft, booking.maxTravelers));
   const [pax, setPax] = React.useState(Math.min(2, maxPax));
-  const p = priceFor(price, pax);
+  const p = priceFor(price, pax, 0, overseas);
   const soldOut = seatsLeft === 0;
   const low = !soldOut && seatsLeft <= booking.lowSeatsThreshold;
   const pct = Math.round(((seatsTotal - seatsLeft) / seatsTotal) * 100);
@@ -26,7 +26,7 @@ export function GroupBookingBox({ slug, price, seatsLeft, seatsTotal, closed, cl
     <div id={anchor ? "book" : undefined} className={cn("scroll-mt-24 rounded-xl border border-line/70 bg-paper p-5 shadow-card-hover", className)}>
       <p className="text-sm text-ink-mute">Price per person</p>
       <p className="mt-0.5"><span className="tabular font-display text-3xl font-extrabold text-ink">{formatINR(price)}</span></p>
-      <p className="text-sm text-ink-soft">plus GST</p>
+      <p className="text-sm text-ink-soft">plus GST{overseas ? " and 2% TCS" : ""}</p>
 
       <div className="mt-4">
         <div className="h-2 overflow-hidden rounded-pill bg-cream-deep" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${pct}% of seats booked`}>
@@ -58,6 +58,7 @@ export function GroupBookingBox({ slug, price, seatsLeft, seatsTotal, closed, cl
           <dl className="mt-5 space-y-1.5 border-t border-line/70 pt-4 text-sm">
             <div className="flex justify-between"><dt className="text-ink-soft">{formatINR(price)} × {pax}</dt><dd className="tabular">{formatINR(p.subtotal)}</dd></div>
             <div className="flex justify-between"><dt className="text-ink-soft">{booking.gstLabel}</dt><dd className="tabular">{formatINR(p.gst)}</dd></div>
+            {p.tcs > 0 && <div className="flex justify-between"><dt className="text-ink-soft">{booking.tcsLabel}</dt><dd className="tabular">{formatINR(p.tcs)}</dd></div>}
             <div className="flex justify-between pt-1.5 text-base font-bold"><dt>Total</dt><dd className="tabular">{formatINR(p.total)}</dd></div>
           </dl>
           <Button size="lg" className="mt-4 w-full" onClick={() => router.push(`/checkout?trip=${slug}&travelers=${pax}`)}>Reserve {pax === 1 ? "seat" : "seats"}</Button>

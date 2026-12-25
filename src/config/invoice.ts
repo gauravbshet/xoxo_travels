@@ -3,10 +3,10 @@
 
 export const invoice = {
   /** Registered legal name, as on your GST certificate. */
-  sellerName: "XOXO Travels",
+  sellerName: "Indian Secret Trips",
   /** Your 15-character GSTIN. Leave empty until registered; the invoice then says "GSTIN: applied for". */
-  gstin: "",
-  sellerAddress: "Shivamogga, Karnataka, India",
+  gstin: "29AYAPV2647N1ZP",
+  sellerAddress: "No.2998/165, S.V Complex, Sagara Road, Gadikoppa, Shivamogga - 577205, Karnataka, India",
   sellerState: "Karnataka",
   sellerStateCode: "29",
   /** SAC for tour operator services. */

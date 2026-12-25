@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Button, EmptyState, Skeleton } from "@/components/ui";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
 import { AuthSetupNotice } from "@/components/auth/auth-setup-notice";
 import { clerkEnabled, authPaths } from "@/lib/auth/config";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { acceptPath } from "@/config/terms";
+import { termsState } from "@/lib/terms";
 import { parseRef, resolveItem } from "@/lib/checkout";
 import { formatDate, formatDateRange, formatDuration } from "@/lib/format";
 
@@ -31,8 +34,9 @@ async function CheckoutContent({ searchParams }: { searchParams: PageProps<"/che
   if (!clerkEnabled) return <div className="flex justify-center"><AuthSetupNotice /></div>;
 
   const user = await getCurrentUser();
+  // Where to come back to after sign-in or accepting the Terms: this same checkout, with the same choices.
+  const back = `/checkout?${new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : []))).toString()}`;
   if (!user) {
-    const back = `/checkout?${new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : []))).toString()}`;
     return (
       <div className="mx-auto max-w-md rounded-xl border border-line/70 bg-paper p-8 text-center">
         <h1 className="text-2xl">Sign in to book</h1>
@@ -42,6 +46,7 @@ async function CheckoutContent({ searchParams }: { searchParams: PageProps<"/che
     );
   }
 
+  if ((await termsState(user.id)) !== "ok") redirect(acceptPath(back));
   const res = await resolveItem(ref);
   if (!res.ok) return <EmptyState title="We can't book this as chosen" blurb={res.message} action={{ label: "Go back", href: res.backHref }} />;
   const it = res.item;
@@ -55,6 +60,7 @@ async function CheckoutContent({ searchParams }: { searchParams: PageProps<"/che
           perPerson: it.perPerson, travelers: it.travelers, date: it.date,
           dateLabel: it.endDate ? formatDateRange(it.date, it.endDate) : formatDate(it.date),
           durationLabel: formatDuration(it.nights, it.days), leader: it.leader,
+          overseas: it.region === "international",
           backHref: it.kind === "package" ? `/holidays/${it.slug}` : `/group-trips/${it.slug}`,
         }}
         account={{

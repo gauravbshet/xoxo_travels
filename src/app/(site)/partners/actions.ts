@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { termsBlock } from "@/lib/terms";
 import { areBlocked, partnerStatus } from "@/lib/partners";
 import { limit, overLimit } from "@/lib/rate-limit";
 import { roundCoord } from "@/lib/geo";
@@ -20,6 +21,8 @@ async function me() {
 async function readyUser() {
   const user = await me();
   if (!user) return { user: null, error: "Sign in to continue." } as const;
+  const t = await termsBlock(user.id);
+  if (t) return { user: null, error: t } as const;
   const s = await partnerStatus(user.id);
   if (s.missing.length) return { user: null, error: "Finish your profile first." } as const;
   if (!s.discoverable) return { user: null, error: "Turn on \"Show me in Find a Partner\" on your profile first." } as const;
@@ -33,6 +36,8 @@ export async function setDiscoverable(on: unknown): Promise<Result> {
   if (!user) return { ok: false, message: "Sign in first." };
   if (typeof on !== "boolean") return { ok: false, message: "Invalid request." };
   if (on) {
+    const t = await termsBlock(user.id);
+    if (t) return { ok: false, message: t };
     const s = await partnerStatus(user.id);
     if (s.missing.length) return { ok: false, message: "Finish the required profile fields first." };
   }
@@ -164,6 +169,7 @@ export async function sendRequest(input: unknown): Promise<Result> {
 export async function respondRequest(input: unknown): Promise<({ ok: true; conversationId?: string }) | { ok: false; message: string }> {
   const user = await me();
   if (!user) return { ok: false, message: "Sign in first." };
+  { const t = await termsBlock(user.id); if (t) return { ok: false, message: t }; }
   const parsed = z.object({ id: z.string().min(1), accept: z.boolean() }).safeParse(input);
   if (!parsed.success) return { ok: false, message: "Invalid request." };
   const req = await db!.partnerRequest.findUnique({ where: { id: parsed.data.id }, select: { id: true, fromId: true, toId: true, status: true } });

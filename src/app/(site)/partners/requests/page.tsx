@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageHeader, Skeleton } from "@/components/ui";
 import { PagePlaceholder } from "@/components/layout/page-placeholder";
@@ -7,6 +8,8 @@ import { RespondButtons, SafetyMenu, WithdrawButton } from "@/components/partner
 import { Avatar, PersonLine } from "@/components/partners/person";
 import { clerkEnabled } from "@/lib/auth/config";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { acceptPath } from "@/config/terms";
+import { termsState } from "@/lib/terms";
 import { requestsFor } from "@/lib/partners";
 import { formatDate } from "@/lib/format";
 
@@ -26,6 +29,7 @@ export default function RequestsPage() {
 async function Lists() {
   const user = await getCurrentUser();
   if (!user) return <p className="text-ink-soft">Sign in to see your requests.</p>;
+  if ((await termsState(user.id)) !== "ok") redirect(acceptPath("/partners/requests"));
   const { incoming, sent } = await requestsFor(user.id);
   return (
     <div className="space-y-10">
