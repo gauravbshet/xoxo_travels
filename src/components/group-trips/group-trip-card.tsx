@@ -3,6 +3,7 @@ import { cn } from "@/lib/cn";
 import { Badge, Photo } from "@/components/ui";
 import { formatDateRange, formatDuration, formatINR } from "@/lib/format";
 import { booking } from "@/config/booking";
+import { ShareButton } from "@/components/packages/share-button";
 import { tripStyleLabel } from "@/lib/data/group-trips";
 import type { GroupTrip } from "@/lib/types";
 
@@ -54,7 +55,10 @@ export function GroupTripCard({ t, className }: { t: GroupTrip; className?: stri
 
           <div className="mt-auto flex items-end justify-between pt-3">
             <p className="leading-none"><span className="tabular text-lg font-bold">{formatINR(t.price)}</span><span className="text-xs text-ink-mute"> / person</span></p>
-            <span className={cn("rounded-pill px-3 py-1.5 text-xs font-bold", soldOut ? "bg-cream-deep text-ink-mute" : "bg-sky-600 text-white")}>{soldOut ? "Join waitlist" : "Reserve seat"}</span>
+            <div className="relative z-10 flex items-center gap-2">
+              <ShareButton slug={t.slug} path={`/group-trips/${t.slug}`} noun="trip" title={t.title} destinationName={t.destinationName} price={t.price} />
+              <span className={cn("rounded-pill px-3 py-1.5 text-xs font-bold", soldOut ? "bg-cream-deep text-ink-mute" : "bg-sky-600 text-white")}>{soldOut ? "Join waitlist" : "Reserve seat"}</span>
+            </div>
           </div>
         </div>
       </div>
