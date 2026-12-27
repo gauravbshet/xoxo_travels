@@ -4,6 +4,7 @@ import { Badge, Photo } from "@/components/ui";
 import { formatDuration, formatINR } from "@/lib/format";
 import type { Inclusion, Package } from "@/lib/types";
 import { CompareToggle } from "./compare-toggle";
+import { ShareButton } from "./share-button";
 
 const inclusionLabel: Record<Inclusion, string> = {
   flights: "Flights", hotel: "Hotel", meals: "Meals", transfers: "Transfers", sightseeing: "Sightseeing", visa: "Visa",
@@ -71,7 +72,10 @@ export function PackageCard({ p, className, priority, layout = "card" }: { p: Pa
               <span className="text-xs font-medium text-ink-mute"> / person</span>
             </p>
           </div>
-          <CompareToggle slug={p.slug} className="relative z-10" />
+          <div className="relative z-10 flex items-center gap-1.5">
+            <ShareButton slug={p.slug} title={p.title} destinationName={p.destinationName} price={p.price} highlights={p.highlights} />
+            <CompareToggle slug={p.slug} />
+          </div>
         </div>
       </div>
     </article>
