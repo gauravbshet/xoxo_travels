@@ -6,6 +6,7 @@ import { Itinerary } from "@/components/packages/itinerary";
 import { BookingBox, MobileBookBar } from "@/components/packages/booking-box";
 import { PackageCard } from "@/components/packages/package-card";
 import { CompareToggle } from "@/components/packages/compare-toggle";
+import { ShareButton } from "@/components/packages/share-button";
 import { TrackView } from "@/components/packages/track-view";
 import { getAllPackageSlugs, getPackageDetail, getPackageReviews, getSimilarPackages } from "@/lib/data/package-details";
 import { booking } from "@/config/booking";
@@ -103,7 +104,10 @@ export default async function PackagePage({ params }: PageProps<"/holidays/[slug
               <span>{pkg.destinationName}</span>
             </p>
           </div>
-          <CompareToggle slug={pkg.slug} />
+          <div className="flex items-center gap-2">
+            <ShareButton variant="labelled" slug={pkg.slug} title={pkg.title} destinationName={pkg.destinationName} price={pkg.price} highlights={pkg.highlights} />
+            <CompareToggle slug={pkg.slug} />
+          </div>
         </header>
 
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-10">
