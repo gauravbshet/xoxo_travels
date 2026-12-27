@@ -13,7 +13,7 @@ const range = (a: string, b: string) => `${dShort.format(new Date(a))} – ${dLo
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** One traveller going your way: photo first, then the trip you share, then who they are. */
-export function PartnerCard({ m }: { m: MatchCard }) {
+export function PartnerCard({ m, onSent }: { m: MatchCard; onSent?: () => void }) {
   const [open, setOpen] = React.useState(false);
   const common = m.sharedInterests.length + m.sharedLanguages.length;
   const intro = m.note || m.bio;
@@ -44,7 +44,7 @@ export function PartnerCard({ m }: { m: MatchCard }) {
       <div className="flex flex-1 flex-col p-4 sm:p-5">
         <p className="flex items-start gap-2 rounded-md bg-sky-50/70 px-3 py-2 text-sm text-sky-700">
           <CalendarDays className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span><span className="font-bold">{m.destination}</span> · {range(m.overlap.start, m.overlap.end)}<span className="block text-xs text-sky-700/80">{m.togetherDays} {m.togetherDays === 1 ? "day" : "days"} together</span></span>
+          <span><span className="font-bold">{m.destination}</span> · {range(m.overlap.start, m.overlap.end)}{m.togetherDays !== null && <span className="block text-xs text-sky-700/80">{m.togetherDays} {m.togetherDays === 1 ? "day" : "days"} together</span>}</span>
         </p>
 
         {intro ? <p className="mt-3 line-clamp-2 text-[15px] leading-relaxed text-ink">&ldquo;{intro}&rdquo;</p> : <p className="mt-3 text-sm italic text-ink-mute">No intro yet.</p>}
@@ -53,14 +53,14 @@ export function PartnerCard({ m }: { m: MatchCard }) {
         <Tags icon={Languages} label="Languages" items={m.languages} shared={m.sharedLanguages} />
 
         <div className="mt-auto flex items-center gap-2 pt-5">
-          <RequestButton toId={m.userId} name={m.name} state={m.state} conversationId={m.conversationId} className="flex-1" />
-          <SafetyMenu userId={m.userId} name={m.name} />
+          <RequestButton toId={m.userId} name={m.name} state={m.state} conversationId={m.conversationId} className="flex-1" onSent={onSent} />
+          <SafetyMenu userId={m.userId} name={m.name} onDone={onSent} />
         </div>
         <button type="button" onClick={() => setOpen(true)} className="mt-2 self-center text-sm font-semibold text-sky-700 underline-offset-4 hover:underline">View profile</button>
       </div>
 
       <Modal open={open} onClose={() => setOpen(false)} title={m.name}>
-        <ProfileBody m={m} />
+        <ProfileBody m={m} onSent={onSent} />
       </Modal>
     </article>
   );
@@ -84,7 +84,7 @@ function Tags({ icon: Icon, label, items, shared }: { icon: typeof Sparkles; lab
   );
 }
 
-function ProfileBody({ m }: { m: MatchCard }) {
+function ProfileBody({ m, onSent }: { m: MatchCard; onSent?: () => void }) {
   return (
     <div>
       <div className="relative aspect-[4/3] overflow-hidden rounded-md bg-sky-50"><Photo url={m.photoUrl} name={m.name} /></div>
@@ -94,15 +94,15 @@ function ProfileBody({ m }: { m: MatchCard }) {
       </div>
       <dl className="mt-3 grid gap-2 text-sm">
         <Row icon={MapPin} label="From">{m.city} · {m.distance}</Row>
-        <Row icon={CalendarDays} label="Trip">{m.destination} · together {range(m.overlap.start, m.overlap.end)} ({m.togetherDays} {m.togetherDays === 1 ? "day" : "days"})</Row>
+        <Row icon={CalendarDays} label="Trip">{m.destination} · {m.togetherDays === null ? "" : "together "}{range(m.overlap.start, m.overlap.end)}{m.togetherDays !== null && ` (${m.togetherDays} ${m.togetherDays === 1 ? "day" : "days"})`}</Row>
       </dl>
       {m.note && <Block title="About this trip"><p>&ldquo;{m.note}&rdquo;</p></Block>}
       {m.bio && <Block title="About me"><p className="whitespace-pre-line">{m.bio}</p></Block>}
       {m.interests.length > 0 && <Block title="Interests"><Chips items={m.interests} shared={m.sharedInterests} /></Block>}
       {m.languages.length > 0 && <Block title="Languages"><Chips items={m.languages} shared={m.sharedLanguages} /></Block>}
       <div className="mt-6 flex items-center gap-2">
-        <RequestButton toId={m.userId} name={m.name} state={m.state} conversationId={m.conversationId} className="flex-1" />
-        <SafetyMenu userId={m.userId} name={m.name} />
+        <RequestButton toId={m.userId} name={m.name} state={m.state} conversationId={m.conversationId} className="flex-1" onSent={onSent} />
+        <SafetyMenu userId={m.userId} name={m.name} onDone={onSent} />
       </div>
     </div>
   );

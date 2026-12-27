@@ -8,9 +8,10 @@ import { Button, Skeleton } from "@/components/ui";
 import { PagePlaceholder } from "@/components/layout/page-placeholder";
 import { DiscoverableToggle } from "@/components/partners/partner-buttons";
 import { HubTabs } from "@/components/partners/hub-tabs";
-import { PartnersHero } from "@/components/partners/hero";
 import { MyTrips } from "@/components/partners/my-trips";
 import { MatchFilters, filterHref, type MatchFilterState } from "@/components/partners/match-filters";
+import { NearbyPartners } from "@/components/partners/nearby";
+import { parseFilters } from "@/lib/nearby-filters";
 import { PartnerCard } from "@/components/partners/partner-card";
 import type { TripInitial } from "@/components/partners/trip-form";
 import { clerkEnabled } from "@/lib/auth/config";
@@ -62,11 +63,8 @@ async function Content({ searchParams }: { searchParams: PageProps<"/partners">[
     db.destination.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
 
-  // Hero search values (a GET form): destination text and optional dates.
+  // Destination and dates from an older ?dest=&from=&to= link; they only prefill "Add a trip".
   const q = { dest: one(sp.dest)?.trim().slice(0, 60) || undefined, from: date(one(sp.from)), to: date(one(sp.to)) };
-  const hero = (
-    <PartnersHero destinations={destinationRows.map((d) => d.name)} values={q} minDate={today} />
-  );
   const head = (
     <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <HubTabs counts={counts} />
@@ -78,7 +76,6 @@ async function Content({ searchParams }: { searchParams: PageProps<"/partners">[
     return (
       <>
         {head}
-        {hero}
         <Onboarding missing={status.missing} discoverable={status.discoverable} />
       </>
     );
@@ -86,7 +83,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/partners">[
 
   const trips = await myTrips(user.id);
 
-  // A hero search picks your trip to that place; with none, "Add a trip" opens filled in.
+  // A ?dest= link picks your trip to that place; with none, "Add a trip" opens filled in.
   let selected = trips.find((t) => t.id === one(sp.trip));
   let prefill: TripInitial | undefined;
   if (!selected && q.dest) {
@@ -111,10 +108,12 @@ async function Content({ searchParams }: { searchParams: PageProps<"/partners">[
     sl: one(sp.sl) === "1",
   };
 
+  const nearby = parseFilters(Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, one(v)])));
+
   return (
     <>
       {head}
-      {hero}
+      <NearbyPartners initial={nearby} initialCity={one(sp.nloc)} />
       <div className="mt-6 grid gap-6 lg:mt-8 lg:grid-cols-[minmax(0,30fr)_minmax(0,70fr)] lg:gap-8 xl:grid-cols-[minmax(19rem,28fr)_minmax(0,72fr)]">
         <aside className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:self-start" aria-label="Your trips">
           <MyTrips
@@ -160,7 +159,7 @@ async function Matches({ userId, f, destination, start, end }: { userId: string;
     );
   }
   const matches = (all ?? []).filter((m) =>
-    (!f.days || m.togetherDays >= f.days) && (!f.si || m.sharedInterests.length > 0) && (!f.sl || m.sharedLanguages.length > 0));
+    (!f.days || (m.togetherDays ?? 0) >= f.days) && (!f.si || m.sharedInterests.length > 0) && (!f.sl || m.sharedLanguages.length > 0));
   const filtered = Boolean(f.gender || f.km || f.days || f.si || f.sl);
 
   return (

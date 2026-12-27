@@ -11,6 +11,8 @@ export const partners = {
   noteMax: 300,
   requestMessageMax: 300,
   maxMatches: 50,
+  /** "Find My Travel Partner": slider bounds around the default radiusKm, and results per page. */
+  nearby: { minKm: 50, maxKm: 350, stepKm: 10, pageSize: 12, debounceMs: 350 },
   reportReasons: [
     { value: "harassment", label: "Harassment or abuse" },
     { value: "fake", label: "Fake profile" },

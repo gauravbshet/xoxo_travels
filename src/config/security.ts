@@ -22,6 +22,8 @@ export const rateRules = {
   waitlist: { limit: 10, windowSec: 3600 },
   /** Declaring Find a Partner trips, per user. */
   partnerTrip: { limit: 20, windowSec: 3600 },
+  /** Nearby partner searches (the radius slider is debounced), per user. */
+  partnerSearch: { limit: 120, windowSec: 600 },
 } as const;
 
 export type RateRule = keyof typeof rateRules;

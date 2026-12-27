@@ -26,3 +26,9 @@ export function roughDistance(km: number) {
   if (km < 50) return `~${Math.round(km / 5) * 5} km away`;
   return `~${Math.round(km / 10) * 10} km away`;
 }
+
+/** "45 KM away": nearest 5 km, never exact. */
+export function nearbyDistance(km: number) {
+  if (km < 5) return "Less than 5 KM away";
+  return `${Math.round(km / 5) * 5} KM away`;
+}

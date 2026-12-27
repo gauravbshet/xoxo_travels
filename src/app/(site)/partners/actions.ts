@@ -4,7 +4,9 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { termsBlock } from "@/lib/terms";
-import { areBlocked, partnerStatus } from "@/lib/partners";
+import { areBlocked, findNearby, partnerStatus } from "@/lib/partners";
+import { nearbySchema } from "@/lib/nearby-filters";
+import type { MatchCard } from "@/lib/partners";
 import { limit, overLimit } from "@/lib/rate-limit";
 import { roundCoord } from "@/lib/geo";
 import { channelFor, publish } from "@/lib/realtime";
@@ -132,6 +134,19 @@ export async function endTrip(id: unknown): Promise<Result> {
   if (!user || typeof id !== "string") return { ok: false, message: "Invalid request." };
   await db!.partnerTrip.updateMany({ where: { id, userId: user.id }, data: { active: false } });
   return { ok: true };
+}
+
+/* ───────── nearby search ───────── */
+
+/** Travellers near a point. The point arrives in the request body, is used for this query only and is never saved. */
+export async function searchNearby(input: unknown): Promise<{ ok: true; cards: MatchCard[]; total: number } | { ok: false; message: string }> {
+  const { user, error } = await readyUser();
+  if (!user) return { ok: false, message: error };
+  const parsed = nearbySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check your filters." };
+  { const l = await limit("partnerSearch", user.id); if (l) return { ok: false, message: l }; }
+  const r = await findNearby(user.id, parsed.data);
+  return r ? { ok: true, ...r } : { ok: false, message: "Find a Partner is offline. Try again in a minute." };
 }
 
 /* ───────── requests ───────── */
