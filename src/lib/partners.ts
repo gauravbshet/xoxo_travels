@@ -1,12 +1,13 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { boundingBox, roughDistance } from "@/lib/geo";
+import { boundingBox, nearbyDistance, roughDistance } from "@/lib/geo";
+import type { NearbyQuery } from "@/lib/nearby-filters";
 import { profile as profileRules } from "@/config/profile";
 import { closestPerTraveller, sharedDays } from "@/lib/partner-match";
 import { ageOn, getProfileView } from "@/lib/profile";
 import { publicUrl } from "@/lib/storage";
 import { partners as rules } from "@/config/partners";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 
 /* Find a Partner data. Coordinates are read here and never returned to callers. */
 
@@ -69,13 +70,30 @@ export type MatchCard = {
   /** Their trip's destination, as they named it. */
   destination: string;
   overlap: { start: string; end: string };
-  /** Days both trips have in common, counting both ends. */
-  togetherDays: number;
+  /** Days both trips have in common, counting both ends. Null in nearby results, where `overlap` is their own trip. */
+  togetherDays: number | null;
   distance: string;
   note: string | null;
   state: RequestState;
   conversationId: string | null;
 };
+
+/** Where each traveller stands with the viewer: none, sent, received, connected or unavailable. */
+async function requestStates(viewerId: string, ids: string[]) {
+  const reqs = ids.length ? await db!.partnerRequest.findMany({
+    where: { OR: [{ fromId: viewerId, toId: { in: ids } }, { toId: viewerId, fromId: { in: ids } }] },
+    select: { fromId: true, toId: true, status: true, conversation: { select: { id: true } } },
+  }) : [];
+  return (other: string): { state: RequestState; conversationId: string | null } => {
+    const r = reqs.filter((x) => x.fromId === other || x.toId === other);
+    const accepted = r.find((x) => x.status === "accepted");
+    if (accepted) return { state: "connected", conversationId: accepted.conversation?.id ?? null };
+    if (r.some((x) => x.toId === viewerId && x.status === "pending")) return { state: "received", conversationId: null };
+    if (r.some((x) => x.fromId === viewerId && x.status === "pending")) return { state: "sent", conversationId: null };
+    if (r.some((x) => x.status === "declined")) return { state: "unavailable", conversationId: null };
+    return { state: "none", conversationId: null };
+  };
+}
 
 /** Travelers going to the same place, on overlapping dates, within the radius of the viewer's trip location. */
 export async function findMatches(viewerId: string, tripId: string, opts: { gender?: "female" | "male"; maxKm?: number } = {}): Promise<MatchCard[] | null> {
@@ -114,19 +132,7 @@ export async function findMatches(viewerId: string, tripId: string, opts: { gend
   if (!ids.length) return [];
   const today = new Date(todayIso());
 
-  const reqs = await db.partnerRequest.findMany({
-    where: { OR: [{ fromId: viewerId, toId: { in: ids } }, { toId: viewerId, fromId: { in: ids } }] },
-    select: { fromId: true, toId: true, status: true, conversation: { select: { id: true } } },
-  });
-  const stateFor = (other: string): { state: RequestState; conversationId: string | null } => {
-    const r = reqs.filter((x) => x.fromId === other || x.toId === other);
-    const accepted = r.find((x) => x.status === "accepted");
-    if (accepted) return { state: "connected", conversationId: accepted.conversation?.id ?? null };
-    if (r.some((x) => x.toId === viewerId && x.status === "pending")) return { state: "received", conversationId: null };
-    if (r.some((x) => x.fromId === viewerId && x.status === "pending")) return { state: "sent", conversationId: null };
-    if (r.some((x) => x.status === "declined")) return { state: "unavailable", conversationId: null };
-    return { state: "none", conversationId: null };
-  };
+  const stateFor = await requestStates(viewerId, ids);
 
   return best
     .slice(0, rules.maxMatches)
@@ -155,6 +161,72 @@ export async function findMatches(viewerId: string, tripId: string, opts: { gend
         ...stateFor(t.userId),
       };
     });
+}
+
+type NearRow = { id: string; userId: string; destinationText: string; startDate: Date; endDate: Date; note: string | null; km: number; total: bigint };
+
+/** Haversine in SQL, so the radius, sort and paging all run in the database. */
+const haversine = (lat: number, lng: number) => Prisma.sql`2 * 6371 * asin(least(1, sqrt(power(sin(radians(t.lat - ${lat}) / 2), 2) + cos(radians(${lat})) * cos(radians(t.lat)) * power(sin(radians(t.lng - ${lng}) / 2), 2))))`;
+const yearsAgo = (years: number, today: string) => { const d = new Date(today); d.setUTCFullYear(d.getUTCFullYear() - years); return iso(d); };
+
+/** Active listings within `km` of a point, one per traveller (their nearest matching trip). Coordinates stay in SQL: cards carry a rounded distance only. */
+export async function findNearby(viewerId: string, q: NearbyQuery): Promise<{ cards: MatchCard[]; total: number } | null> {
+  if (!db) return null;
+  const size = rules.nearby.pageSize;
+  const today = todayIso();
+  const [blocked, me] = await Promise.all([
+    blockedIds(viewerId),
+    db.profile.findUnique({ where: { userId: viewerId }, select: { interests: true, languages: true } }),
+  ]);
+  const box = boundingBox(q.lat, q.lng, q.km);
+  const trip: Prisma.Sql[] = [];
+  if (box.maxLng - box.minLng < 360) trip.push(Prisma.sql`t.lng BETWEEN ${box.minLng} AND ${box.maxLng}`);
+  if (q.dest) trip.push(Prisma.sql`t."destinationText" ILIKE ${"%" + q.dest.replace(/[\\%_]/g, "\\$&") + "%"}`);
+  if (q.when === "upcoming") trip.push(Prisma.sql`t."startDate" <= ${iso(new Date(Date.now() + 30 * 86_400_000))}::date`);
+  if (q.when === "range") trip.push(Prisma.sql`t."startDate" <= ${q.to}::date AND t."endDate" >= ${q.from}::date`);
+  const who: Prisma.Sql[] = [Prisma.sql`p.discoverable`, Prisma.sql`p.city IS NOT NULL`, Prisma.sql`p."dateOfBirth" IS NOT NULL`, Prisma.sql`p.gender IS NOT NULL`, Prisma.sql`p."displayName" <> 'Traveler'`];
+  if (profileRules.partnerPhotoRequired) who.push(Prisma.sql`p."avatarKey" IS NOT NULL`);
+  if (q.gender) who.push(Prisma.sql`p.gender = ${q.gender}::"Gender"`);
+  if (q.minAge) who.push(Prisma.sql`p."dateOfBirth" <= ${yearsAgo(q.minAge, today)}::date`);
+  if (q.maxAge) who.push(Prisma.sql`p."dateOfBirth" > ${yearsAgo(q.maxAge + 1, today)}::date`);
+  if (q.interests.length) who.push(Prisma.sql`p.interests && ${q.interests}::text[]`);
+  if (q.languages.length) who.push(Prisma.sql`p.languages && ${q.languages}::text[]`);
+  const and = (parts: Prisma.Sql[]) => (parts.length ? Prisma.sql` AND ${Prisma.join(parts, " AND ")}` : Prisma.empty);
+  const order = q.sort === "recent" ? Prisma.sql`"activeAt" DESC, km` : q.sort === "date" ? Prisma.sql`"startDate", km` : Prisma.sql`km, "userId"`;
+
+  const rows = await db.$queryRaw<NearRow[]>(Prisma.sql`
+    WITH near AS (
+      SELECT t.id, t."userId", t."destinationText", t."startDate", t."endDate", t.note, ${haversine(q.lat, q.lng)} AS km
+      FROM "PartnerTrip" t
+      WHERE t.active AND t."endDate" >= ${today}::date AND t.lat BETWEEN ${box.minLat} AND ${box.maxLat}${and(trip)}
+        AND NOT (t."userId" = ANY(${[viewerId, ...blocked]}::text[]))
+    ), best AS (
+      SELECT DISTINCT ON (n."userId") n.*, p."updatedAt" AS "activeAt"
+      FROM near n JOIN "Profile" p ON p."userId" = n."userId"
+      WHERE n.km <= ${q.km}${and(who)}
+      ORDER BY n."userId", n.km
+    )
+    SELECT *, count(*) OVER() AS total FROM best ORDER BY ${order} LIMIT ${size} OFFSET ${(q.page - 1) * size}`);
+  if (!rows.length) return { cards: [], total: 0 };
+
+  const [profiles, stateFor] = await Promise.all([
+    db.profile.findMany({ where: { userId: { in: rows.map((r) => r.userId) } } }),
+    requestStates(viewerId, rows.map((r) => r.userId)),
+  ]);
+  const byId = new Map(profiles.map((p) => [p.userId, p]));
+  const cards = rows.flatMap((r): MatchCard[] => {
+    const p = byId.get(r.userId);
+    if (!p) return [];
+    return [{
+      userId: r.userId, name: p.displayName, age: p.dateOfBirth ? ageOn(p.dateOfBirth.toISOString()) : null, city: p.city ?? "",
+      photoUrl: p.avatarKey ? publicUrl(p.avatarKey) : null, verified: p.verified, gender: p.gender, bio: p.bio,
+      sharedInterests: p.interests.filter((i) => me?.interests.includes(i)), sharedLanguages: p.languages.filter((l) => me?.languages.includes(l)),
+      interests: p.interests, languages: p.languages, destination: r.destinationText,
+      overlap: { start: iso(r.startDate), end: iso(r.endDate) }, togetherDays: null,
+      distance: nearbyDistance(r.km), note: r.note, ...stateFor(r.userId),
+    }];
+  });
+  return { cards, total: Number(rows[0].total) };
 }
 
 export type PersonCard = { userId: string; name: string; age: number | null; city: string; photoUrl: string | null; verified: boolean };

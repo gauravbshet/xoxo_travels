@@ -52,7 +52,7 @@ export function DiscoverableToggle({ on, canEnable }: { on: boolean; canEnable: 
 type State = "none" | "sent" | "received" | "connected" | "unavailable";
 
 /** The main action on a traveller: request, waiting, reply, or message once connected. */
-export function RequestButton({ toId, name, state, conversationId, className }: { toId: string; name: string; state: State; conversationId: string | null; className?: string }) {
+export function RequestButton({ toId, name, state, conversationId, className, onSent }: { toId: string; name: string; state: State; conversationId: string | null; className?: string; onSent?: () => void }) {
   const { pending, msg, run } = useAction();
   const [open, setOpen] = React.useState(false);
   const [text, setText] = React.useState("");
@@ -76,7 +76,7 @@ export function RequestButton({ toId, name, state, conversationId, className }: 
         <Err msg={msg} />
         <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-          <Button disabled={pending} onClick={() => run(() => sendRequest({ toId, message: text.trim() || undefined }), () => { setOpen(false); setText(""); })}>
+          <Button disabled={pending} onClick={() => run(() => sendRequest({ toId, message: text.trim() || undefined }), () => { setOpen(false); setText(""); onSent?.(); })}>
             <Send className="size-4" aria-hidden="true" /> {pending ? "Sending..." : "Send request"}
           </Button>
         </div>
@@ -131,7 +131,7 @@ export function WithdrawButton({ id, name }: { id: string; name: string }) {
 }
 
 /* Report and block, behind one small button on every person. */
-export function SafetyMenu({ userId, name, onBlocked, variant = "icon" }: { userId: string; name: string; onBlocked?: string; variant?: "icon" | "text" }) {
+export function SafetyMenu({ userId, name, onBlocked, onDone, variant = "icon" }: { userId: string; name: string; onBlocked?: string; onDone?: () => void; variant?: "icon" | "text" }) {
   const { pending, msg, run, router } = useAction();
   const [mode, setMode] = React.useState<"closed" | "menu" | "report" | "block" | "done">("closed");
   const [reason, setReason] = React.useState("");
@@ -169,7 +169,7 @@ export function SafetyMenu({ userId, name, onBlocked, variant = "icon" }: { user
             <Err msg={msg} />
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button variant="outline" onClick={close}>Cancel</Button>
-              <Button variant="coral" disabled={pending} onClick={() => run(() => blockUser(userId), () => { close(); if (onBlocked) router.push(onBlocked); })}>{pending ? "Blocking..." : "Block"}</Button>
+              <Button variant="coral" disabled={pending} onClick={() => run(() => blockUser(userId), () => { close(); onDone?.(); if (onBlocked) router.push(onBlocked); })}>{pending ? "Blocking..." : "Block"}</Button>
             </div>
           </>
         )}
@@ -187,7 +187,7 @@ export function SafetyMenu({ userId, name, onBlocked, variant = "icon" }: { user
               <Button variant="outline" onClick={close}>Cancel</Button>
               <Button disabled={pending} onClick={() => run(async () => {
                 const r = await reportUser({ targetId: userId, reason, details: details || undefined, alsoBlock });
-                if (r.ok) { setMode("done"); if (alsoBlock && onBlocked) router.push(onBlocked); }
+                if (r.ok) { setMode("done"); if (alsoBlock) onDone?.(); if (alsoBlock && onBlocked) router.push(onBlocked); }
                 return r;
               })}>{pending ? "Sending..." : "Send report"}</Button>
             </div>
