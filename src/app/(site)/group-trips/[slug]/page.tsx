@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Badge, Photo } from "@/components/ui";
+import { ShareButton } from "@/components/packages/share-button";
 import { Itinerary } from "@/components/packages/itinerary";
 import { GroupBookingBox, GroupMobileBar } from "@/components/group-trips/booking-box";
 import { getAllGroupTripSlugs, getGroupTripDetail, tripStyleLabel } from "@/lib/data/group-trips";
@@ -82,7 +83,10 @@ export default async function GroupTripPage({ params }: PageProps<"/group-trips/
             {soldOut && <Badge tone="neutral">Sold out</Badge>}
           </div>
           <h1 className="text-3xl sm:text-5xl">{trip.title}</h1>
-          <p className="mt-2 text-sm text-ink-soft">{formatDateRange(trip.startDate, trip.endDate)} · with {trip.leader}</p>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-ink-soft">{formatDateRange(trip.startDate, trip.endDate)} · with {trip.leader}</p>
+            <ShareButton variant="labelled" slug={trip.slug} path={`/group-trips/${trip.slug}`} noun="trip" title={trip.title} destinationName={trip.destinationName} price={trip.price} />
+          </div>
         </header>
 
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-10">

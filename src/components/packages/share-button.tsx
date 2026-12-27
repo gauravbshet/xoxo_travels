@@ -9,6 +9,10 @@ import { Modal } from "@/components/partners/ui";
 
 type Props = {
   slug: string;
+  /** The page to share. Defaults to the holiday package page. */
+  path?: string;
+  /** "package" or "trip", for the wording. */
+  noun?: string;
   title: string;
   destinationName: string;
   /** Per person, INR */
@@ -25,7 +29,7 @@ const TOAST_MS = 2500;
 /** Share one package: the device's share sheet where there is one, otherwise a small dialog
  *  (WhatsApp, Telegram, Facebook, X, copy link). The link is built from the slug and the
  *  site's own origin, so each package shares its own page on whichever domain it is served from. */
-export function ShareButton({ slug, title, destinationName, price, highlights = [], variant = "icon", className }: Props) {
+export function ShareButton({ slug, path = `/holidays/${slug}`, noun = "package", title, destinationName, price, highlights = [], variant = "icon", className }: Props) {
   const [open, setOpen] = React.useState(false);
   const [toast, setToast] = React.useState<string | null>(null);
   const timer = React.useRef<number>(0);
@@ -37,7 +41,7 @@ export function ShareButton({ slug, title, destinationName, price, highlights = 
     timer.current = window.setTimeout(() => setToast(null), TOAST_MS);
   };
 
-  const url = () => `${window.location.origin}/holidays/${slug}`;
+  const url = () => `${window.location.origin}${path}`;
   const blurb = () => {
     const about = highlights.slice(0, 2).join(", ");
     return `${title} in ${destinationName}${about ? ` (${about})` : ""}. From ${formatINR(price)} per person.`;
@@ -62,14 +66,14 @@ export function ShareButton({ slug, title, destinationName, price, highlights = 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url());
-      say("Package link copied successfully!");
+      say(`${noun[0].toUpperCase()}${noun.slice(1)} link copied successfully!`);
       setOpen(false);
     } catch {
       say("Couldn't copy automatically. Select the link and copy it.");
     }
   };
 
-  const message = () => `Hey! Check out this amazing travel package: ${title}\nExplore package details and pricing here: ${url()}`;
+  const message = () => `Hey! Check out this amazing ${noun === "trip" ? "group trip" : "travel package"}: ${title}\nExplore ${noun} details and pricing here: ${url()}`;
   const q = encodeURIComponent;
   const targets = open
     ? [
@@ -86,7 +90,7 @@ export function ShareButton({ slug, title, destinationName, price, highlights = 
         type="button"
         onClick={onShare}
         aria-label={`Share ${title}`}
-        title="Share this package"
+        title={`Share this ${noun}`}
         className={cn(
           "inline-flex h-9 items-center justify-center gap-1.5 rounded-pill border border-line bg-paper text-xs font-bold text-ink-soft transition-colors duration-fast hover:border-sky-500 hover:text-sky-600",
           variant === "icon" ? "size-9" : "px-3",
@@ -97,7 +101,7 @@ export function ShareButton({ slug, title, destinationName, price, highlights = 
         {variant === "labelled" && "Share"}
       </button>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Share this package">
+      <Modal open={open} onClose={() => setOpen(false)} title={`Share this ${noun}`}>
         <p className="text-sm text-ink-soft">{title}</p>
         <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {targets.map((t) => (
@@ -113,7 +117,7 @@ export function ShareButton({ slug, title, destinationName, price, highlights = 
         </ul>
         <div className="mt-4 flex items-center gap-2">
           <input
-            readOnly value={open ? url() : ""} onFocus={(e) => e.currentTarget.select()} aria-label="Package link"
+            readOnly value={open ? url() : ""} onFocus={(e) => e.currentTarget.select()} aria-label={`${noun[0].toUpperCase()}${noun.slice(1)} link`}
             className="h-10 min-w-0 flex-1 rounded-md border border-line bg-cream px-3 text-sm text-ink-soft"
           />
           <button type="button" onClick={copy} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md bg-sky-600 px-3 text-sm font-bold text-white hover:bg-sky-700">
